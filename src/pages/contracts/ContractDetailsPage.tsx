@@ -1,28 +1,35 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import {
   ArrowLeft,
   Edit2,
-  Download,
   Building,
   Calendar,
-  DollarSign,
   FileText,
-  CheckCircle2,
+  Activity,
+  Plus,
+  Minus,
+  Save,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
 import useContractsStore from '@/stores/use-contracts-store'
-import { formatBRL, formatDate } from '@/lib/formatters'
+import { formatDate } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
+import { useToast } from '@/hooks/use-toast'
 
 export default function ContractDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { contracts } = useContractsStore()
+  const { toast } = useToast()
+  const { contracts, updateServiceExecution } = useContractsStore()
 
   const contract = useMemo(() => contracts.find((c) => c.id === id), [id, contracts])
+
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null)
+  const [tempExecVal, setTempExecVal] = useState<number>(0)
 
   if (!contract) {
     return (
@@ -31,6 +38,29 @@ export default function ContractDetailsPage() {
         <Button onClick={() => navigate('/contracts')}>Voltar para lista</Button>
       </div>
     )
+  }
+
+  let totalPlanned = 0
+  let totalExecuted = 0
+  contract.services.forEach((s) => {
+    totalPlanned += s.totalQuantity
+    totalExecuted += s.executedQuantity
+  })
+  const overallPct = totalPlanned > 0 ? Math.round((totalExecuted / totalPlanned) * 100) : 0
+
+  const handleStartEdit = (serviceId: string, currentVal: number) => {
+    setEditingServiceId(serviceId)
+    setTempExecVal(currentVal)
+  }
+
+  const handleSaveEdit = (serviceId: string, maxVal: number) => {
+    let finalVal = tempExecVal
+    if (finalVal < 0) finalVal = 0
+    if (finalVal > maxVal) finalVal = maxVal
+
+    updateServiceExecution(contract.id, serviceId, finalVal)
+    setEditingServiceId(null)
+    toast({ title: 'Atualizado', description: 'Progresso do serviço atualizado com sucesso.' })
   }
 
   return (
@@ -50,87 +80,117 @@ export default function ContractDetailsPage() {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">{contract.title}</h1>
               <StatusBadge status={contract.status} />
             </div>
-            <p className="text-muted-foreground text-sm flex items-center gap-2 mt-1">
+            <p className="text-muted-foreground text-sm flex items-center gap-2 mt-1 font-medium">
               <span>{contract.contractNumber}</span>
               <span>•</span>
-              <span>{contract.category}</span>
+              <span>{contract.contractedCompany}</span>
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
             <Link to={`/contracts/${contract.id}/edit`}>
-              <Edit2 className="mr-2 h-4 w-4" /> Editar
+              <Edit2 className="mr-2 h-4 w-4" /> Editar Configurações
             </Link>
-          </Button>
-          <Button className="bg-blue-600 hover:bg-blue-700">
-            <Download className="mr-2 h-4 w-4" /> Exportar PDF
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
-          <Card className="shadow-subtle">
+          <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b pb-4">
-              <CardTitle className="text-lg">Detalhes do Contrato</CardTitle>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Activity className="h-5 w-5 text-blue-600" />
+                Progresso Físico dos Serviços
+              </CardTitle>
+              <CardDescription>Acompanhe o saldo entre executado vs. a executar.</CardDescription>
             </CardHeader>
-            <CardContent className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
-                  <Building className="h-4 w-4" /> Parceiro
-                </p>
-                <p className="text-base font-semibold text-slate-900">{contract.partner}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
-                  <DollarSign className="h-4 w-4" /> Valor Total
-                </p>
-                <p className="text-base font-semibold text-emerald-600">
-                  {formatBRL(contract.value)}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
-                  <Calendar className="h-4 w-4" /> Data de Início
-                </p>
-                <p className="text-base font-medium text-slate-900">
-                  {formatDate(contract.startDate)}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
-                  <Calendar className="h-4 w-4" /> Data de Vencimento
-                </p>
-                <p className="text-base font-medium text-slate-900">
-                  {formatDate(contract.endDate)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-subtle">
-            <CardHeader className="bg-slate-50/50 border-b pb-4">
-              <CardTitle className="text-lg">Documentos Anexados</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="bg-blue-100 p-2 rounded text-blue-700">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">
-                      contrato_assinado_final.pdf
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Adicionado em {formatDate(contract.createdAt)} • 2.4 MB
-                    </p>
-                  </div>
+            <CardContent className="pt-6 space-y-8">
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-sm font-semibold text-slate-700 uppercase tracking-wider">
+                    Progresso Geral
+                  </span>
+                  <span className="text-xl font-bold text-blue-700">{overallPct}%</span>
                 </div>
-                <Button variant="ghost" size="icon">
-                  <Download className="h-4 w-4 text-slate-500" />
-                </Button>
+                <Progress value={overallPct} className="h-3 bg-slate-200" />
+                <p className="text-xs text-slate-500 mt-2 text-right">
+                  {totalExecuted} executados de {totalPlanned} totais
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                <h3 className="font-semibold text-slate-900 border-b pb-2">
+                  Detalhamento por Item
+                </h3>
+                {contract.services.map((service) => {
+                  const remaining = service.totalQuantity - service.executedQuantity
+                  const pct = Math.round((service.executedQuantity / service.totalQuantity) * 100)
+                  const isEditing = editingServiceId === service.id
+
+                  return (
+                    <div key={service.id} className="group">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="font-medium text-slate-800">{service.description}</div>
+                        <div className="text-sm font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">
+                          {service.executedQuantity} Executados / {remaining} Restantes
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <Progress value={pct} className="h-2 flex-1" />
+
+                        {isEditing ? (
+                          <div className="flex items-center gap-1 bg-white border rounded shadow-sm p-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() => setTempExecVal(Math.max(0, tempExecVal - 1))}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </Button>
+                            <span className="w-8 text-center text-sm font-semibold">
+                              {tempExecVal}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() =>
+                                setTempExecVal(Math.min(service.totalQuantity, tempExecVal + 1))
+                              }
+                            >
+                              <Plus className="h-3 w-3" />
+                            </Button>
+                            <Separator orientation="vertical" className="h-4 mx-1" />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-emerald-600"
+                              onClick={() => handleSaveEdit(service.id, service.totalQuantity)}
+                            >
+                              <Save className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-8 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => handleStartEdit(service.id, service.executedQuantity)}
+                          >
+                            Lançar Execução
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </CardContent>
           </Card>
@@ -139,34 +199,49 @@ export default function ContractDetailsPage() {
         <div className="space-y-6">
           <Card className="shadow-subtle">
             <CardHeader className="bg-slate-50/50 border-b pb-4">
-              <CardTitle className="text-lg">Histórico</CardTitle>
+              <CardTitle className="text-lg">Informações do Contrato</CardTitle>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="space-y-6 border-l-2 border-slate-200 ml-3 pl-6 relative">
-                {contract.status === 'active' ||
-                contract.status === 'expired' ||
-                contract.status === 'expiring_soon' ? (
-                  <div className="relative">
-                    <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full bg-blue-600 ring-4 ring-white" />
-                    <p className="text-sm font-semibold text-slate-900">Contrato Assinado</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {formatDate(contract.startDate)}
-                    </p>
-                  </div>
-                ) : null}
-
-                <div className="relative">
-                  <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full bg-slate-300 ring-4 ring-white" />
-                  <p className="text-sm font-medium text-slate-900">Rascunho Criado</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {formatDate(contract.createdAt)}
+            <CardContent className="pt-6 space-y-6">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                  <Building className="h-4 w-4" /> Cliente
+                </p>
+                <p className="text-base font-semibold text-slate-900">{contract.client}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                  <Building className="h-4 w-4" /> Empresa Responsável (Interna)
+                </p>
+                <p className="text-base font-semibold text-slate-900">
+                  {contract.contractedCompany}
+                </p>
+              </div>
+              <Separator />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                  <FileText className="h-4 w-4" /> Objeto
+                </p>
+                <p className="text-sm text-slate-700 leading-relaxed">
+                  {contract.objectDescription}
+                </p>
+              </div>
+              <Separator />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                    <Calendar className="h-4 w-4" /> Início
+                  </p>
+                  <p className="text-sm font-medium text-slate-900">
+                    {formatDate(contract.startDate)}
                   </p>
                 </div>
-
-                <div className="relative">
-                  <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full bg-slate-200 ring-4 ring-white" />
-                  <p className="text-sm font-medium text-slate-500">Início da Negociação</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Sistema</p>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                    <Calendar className="h-4 w-4" /> Vencimento
+                  </p>
+                  <p className="text-sm font-medium text-slate-900">
+                    {formatDate(contract.endDate)}
+                  </p>
                 </div>
               </div>
             </CardContent>

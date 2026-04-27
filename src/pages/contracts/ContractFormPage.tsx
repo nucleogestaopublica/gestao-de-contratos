@@ -1,14 +1,16 @@
 import { useEffect, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import {
   ArrowLeft,
-  UploadCloud,
   Building2,
   Calendar as CalendarIcon,
   FileSignature,
+  ListChecks,
+  Plus,
+  Trash2,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -22,6 +24,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -30,18 +33,31 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import useContractsStore, { ContractStatus } from '@/stores/use-contracts-store'
+import useContractsStore, { ContractStatus, INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { useToast } from '@/hooks/use-toast'
+
+const serviceSchema = z
+  .object({
+    id: z.string().optional(),
+    description: z.string().min(3, 'Descrição obrigatória'),
+    totalQuantity: z.coerce.number().min(1, 'Mínimo 1'),
+    executedQuantity: z.coerce.number().min(0, 'Mínimo 0'),
+  })
+  .refine((data) => data.executedQuantity <= data.totalQuantity, {
+    message: 'Executado não pode ser maior que o total',
+    path: ['executedQuantity'],
+  })
 
 const formSchema = z.object({
   title: z.string().min(5, 'Título deve ter no mínimo 5 caracteres'),
   contractNumber: z.string().min(3, 'Número obrigatório'),
-  category: z.string().min(1, 'Selecione uma categoria'),
-  partner: z.string().min(3, 'Nome do parceiro obrigatório'),
+  client: z.string().min(3, 'Nome do cliente obrigatório'),
+  contractedCompany: z.string().min(1, 'Selecione a empresa contratada'),
+  objectDescription: z.string().min(5, 'Objeto do contrato obrigatório'),
   startDate: z.string().min(1, 'Data de início obrigatória'),
   endDate: z.string().min(1, 'Data de vencimento obrigatória'),
-  value: z.coerce.number().min(0, 'Valor deve ser positivo'),
   status: z.string().min(1, 'Status obrigatório'),
+  services: z.array(serviceSchema).min(1, 'Adicione pelo menos um serviço na programação'),
 })
 
 export default function ContractFormPage() {
@@ -58,13 +74,19 @@ export default function ContractFormPage() {
     defaultValues: {
       title: '',
       contractNumber: '',
-      category: '',
-      partner: '',
+      client: '',
+      contractedCompany: '',
+      objectDescription: '',
       startDate: '',
       endDate: '',
-      value: 0,
       status: 'draft',
+      services: [{ description: '', totalQuantity: 1, executedQuantity: 0 }],
     },
+  })
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'services',
   })
 
   useEffect(() => {
@@ -84,6 +106,10 @@ export default function ContractFormPage() {
         startDate: new Date(values.startDate).toISOString(),
         endDate: new Date(values.endDate).toISOString(),
         status: values.status as ContractStatus,
+        services: values.services.map((s) => ({
+          ...s,
+          id: s.id || Math.random().toString(36).substr(2, 9),
+        })),
       }
 
       if (isEditing && id) {
@@ -113,7 +139,9 @@ export default function ContractFormPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {isEditing ? 'Editar Contrato' : 'Novo Contrato'}
           </h1>
-          <p className="text-muted-foreground text-sm">Preencha os dados do documento abaixo.</p>
+          <p className="text-muted-foreground text-sm">
+            Configure os detalhes e a programação física.
+          </p>
         </div>
       </div>
 
@@ -131,10 +159,10 @@ export default function ContractFormPage() {
                 control={form.control}
                 name="title"
                 render={({ field }) => (
-                  <FormItem className="col-span-2">
-                    <FormLabel>Título do Contrato</FormLabel>
+                  <FormItem className="col-span-2 md:col-span-1">
+                    <FormLabel>Título / Referência</FormLabel>
                     <FormControl>
-                      <Input placeholder="Ex: Prestação de Serviços de TI" {...field} />
+                      <Input placeholder="Ex: Manutenção Preventiva" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -155,10 +183,23 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="category"
+                name="client"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Categoria</FormLabel>
+                    <FormLabel>Cliente</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Nome da entidade cliente" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="contractedCompany"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Empresa Contratada (Grupo Interno)</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
@@ -166,14 +207,15 @@ export default function ContractFormPage() {
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Selecione..." />
+                          <SelectValue placeholder="Selecione a empresa..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Serviços">Serviços</SelectItem>
-                        <SelectItem value="Licenciamento">Licenciamento</SelectItem>
-                        <SelectItem value="Consultoria">Consultoria</SelectItem>
-                        <SelectItem value="Imobiliário">Imobiliário</SelectItem>
+                        {INTERNAL_COMPANIES.map((company) => (
+                          <SelectItem key={company} value={company}>
+                            {company}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -182,50 +224,16 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status Atual</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="draft">Rascunho</SelectItem>
-                        <SelectItem value="active">Ativo</SelectItem>
-                        <SelectItem value="expiring_soon">Vence em Breve</SelectItem>
-                        <SelectItem value="expired">Vencido</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-subtle border-slate-200">
-            <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-blue-600" />
-                Partes e Valores
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormField
-                control={form.control}
-                name="partner"
+                name="objectDescription"
                 render={({ field }) => (
                   <FormItem className="col-span-2">
-                    <FormLabel>Cliente / Parceiro</FormLabel>
+                    <FormLabel>Objeto do Contrato</FormLabel>
                     <FormControl>
-                      <Input placeholder="Nome da empresa parceira" {...field} />
+                      <Textarea
+                        placeholder="Descreva a finalidade e escopo..."
+                        className="resize-none"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -236,7 +244,7 @@ export default function ContractFormPage() {
                 name="startDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Data de Início</FormLabel>
+                    <FormLabel>Início da Vigência</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -249,7 +257,7 @@ export default function ContractFormPage() {
                 name="endDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Data de Vencimento</FormLabel>
+                    <FormLabel>Término da Vigência</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -259,14 +267,27 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="value"
+                name="status"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Valor Total (R$)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
-                    </FormControl>
-                    <FormDescription>Insira o valor bruto do contrato.</FormDescription>
+                  <FormItem className="col-span-2">
+                    <FormLabel>Status Atual</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full md:w-1/2">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="draft">Rascunho</SelectItem>
+                        <SelectItem value="active">Em Andamento (Ativo)</SelectItem>
+                        <SelectItem value="expiring_soon">Vence em Breve</SelectItem>
+                        <SelectItem value="expired">Finalizado / Vencido</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -275,22 +296,100 @@ export default function ContractFormPage() {
           </Card>
 
           <Card className="shadow-subtle border-slate-200">
-            <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+            <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
               <CardTitle className="text-lg flex items-center gap-2">
-                <UploadCloud className="h-5 w-5 text-blue-600" />
-                Documento
+                <ListChecks className="h-5 w-5 text-blue-600" />
+                Cronograma Físico e Serviços
               </CardTitle>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => append({ description: '', totalQuantity: 1, executedQuantity: 0 })}
+              >
+                <Plus className="h-4 w-4 mr-1" /> Adicionar Serviço
+              </Button>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 flex flex-col items-center justify-center text-slate-500 hover:bg-slate-50 hover:border-blue-400 transition-colors cursor-pointer group">
-                <div className="bg-slate-100 p-3 rounded-full mb-3 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
-                  <UploadCloud className="h-6 w-6" />
+            <CardContent className="pt-6 space-y-4">
+              {fields.length === 0 && (
+                <div className="text-center py-6 text-slate-500 text-sm">
+                  Nenhum serviço adicionado.
                 </div>
-                <p className="text-sm font-medium text-slate-700">
-                  Arraste seu PDF ou clique para selecionar
+              )}
+              {fields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="grid grid-cols-12 gap-4 items-end bg-slate-50 p-4 rounded-lg border border-slate-200"
+                >
+                  <div className="col-span-12 md:col-span-6">
+                    <FormField
+                      control={form.control}
+                      name={`services.${index}.description`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs text-slate-500 uppercase font-semibold">
+                            Descrição do Serviço / Entrega
+                          </FormLabel>
+                          <FormControl>
+                            <Input placeholder="Ex: Visita Técnica" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="col-span-6 md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name={`services.${index}.totalQuantity`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs text-slate-500 uppercase font-semibold">
+                            Qtd. Total
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="number" min="1" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="col-span-6 md:col-span-3">
+                    <FormField
+                      control={form.control}
+                      name={`services.${index}.executedQuantity`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs text-slate-500 uppercase font-semibold">
+                            Qtd. Executada
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="number" min="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="col-span-12 md:col-span-1 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {form.formState.errors.services?.root && (
+                <p className="text-sm font-medium text-destructive">
+                  {form.formState.errors.services.root.message}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">Tamanho máximo: 10MB</p>
-              </div>
+              )}
             </CardContent>
           </Card>
 

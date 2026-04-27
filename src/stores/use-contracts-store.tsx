@@ -2,79 +2,88 @@ import React, { createContext, useContext, useState, useMemo } from 'react'
 
 export type ContractStatus = 'active' | 'expiring_soon' | 'expired' | 'draft'
 
+export interface ServiceItem {
+  id: string
+  description: string
+  totalQuantity: number
+  executedQuantity: number
+}
+
 export interface Contract {
   id: string
   title: string
   contractNumber: string
-  category: string
-  partner: string
+  client: string
+  contractedCompany: string
+  objectDescription: string
   startDate: string
   endDate: string
-  value: number
   status: ContractStatus
+  services: ServiceItem[]
   createdAt: string
 }
+
+export const INTERNAL_COMPANIES = [
+  'TechCorp Solutions (Matriz)',
+  'TechCorp Security (Filial)',
+  'TechCorp Consulting',
+  'TechCorp Infra',
+]
 
 const initialContracts: Contract[] = [
   {
     id: '1',
-    title: 'Prestação de Serviços AWS',
+    title: 'Manutenção Preventiva SP',
     contractNumber: 'CTR-2023-001',
-    category: 'Serviços',
-    partner: 'Amazon Web Services',
+    client: 'Alpha S.A.',
+    contractedCompany: 'TechCorp Infra',
+    objectDescription: 'Serviços de manutenção preventiva mensal em equipamentos de rede.',
     startDate: '2023-01-15',
     endDate: '2024-01-15',
-    value: 150000,
     status: 'expired',
+    services: [
+      { id: 's1', description: 'Visitas Técnicas', totalQuantity: 12, executedQuantity: 12 },
+      { id: 's2', description: 'Laudos Emitidos', totalQuantity: 12, executedQuantity: 12 },
+    ],
     createdAt: '2023-01-10',
   },
   {
     id: '2',
-    title: 'Licenciamento Microsoft 365',
+    title: 'Treinamento de Cibersegurança',
     contractNumber: 'CTR-2023-045',
-    category: 'Licenciamento',
-    partner: 'Microsoft Brasil',
+    client: 'Banco Beta',
+    contractedCompany: 'TechCorp Security',
+    objectDescription: 'Treinamento corporativo sobre segurança da informação para colaboradores.',
     startDate: '2023-11-01',
     endDate: '2024-11-01',
-    value: 85000,
     status: 'active',
+    services: [
+      { id: 's3', description: 'Horas de Treinamento', totalQuantity: 100, executedQuantity: 45 },
+      {
+        id: 's4',
+        description: 'Material Didático (Kits)',
+        totalQuantity: 50,
+        executedQuantity: 50,
+      },
+      { id: 's5', description: 'Certificados Emitidos', totalQuantity: 50, executedQuantity: 20 },
+    ],
     createdAt: '2023-10-25',
   },
   {
     id: '3',
-    title: 'Aluguel Escritório SP',
+    title: 'Consultoria de Migração Cloud',
     contractNumber: 'CTR-2024-012',
-    category: 'Imobiliário',
-    partner: 'WeWork',
+    client: 'Gama Varejo',
+    contractedCompany: 'TechCorp Consulting',
+    objectDescription: 'Apoio na migração de 50 servidores físicos para infraestrutura em nuvem.',
     startDate: '2024-02-01',
-    endDate: new Date(new Date().getTime() + 15 * 24 * 60 * 60 * 1000).toISOString(), // 15 days from now
-    value: 240000,
+    endDate: new Date(new Date().getTime() + 15 * 24 * 60 * 60 * 1000).toISOString(),
     status: 'expiring_soon',
+    services: [
+      { id: 's6', description: 'Servidores Migrados', totalQuantity: 50, executedQuantity: 42 },
+      { id: 's7', description: 'Horas de Consultoria', totalQuantity: 200, executedQuantity: 180 },
+    ],
     createdAt: '2024-01-15',
-  },
-  {
-    id: '4',
-    title: 'Consultoria Jurídica',
-    contractNumber: 'CTR-2024-088',
-    category: 'Consultoria',
-    partner: 'Machado Meyer',
-    startDate: '2024-05-01',
-    endDate: '2025-05-01',
-    value: 320000,
-    status: 'active',
-    createdAt: '2024-04-20',
-  },
-  {
-    id: '5',
-    title: 'Fornecimento de Equipamentos',
-    contractNumber: 'CTR-2024-102',
-    category: 'Aquisição',
-    partner: 'Dell Computadores',
-    startDate: '',
-    endDate: '',
-    value: 95000,
-    status: 'draft',
-    createdAt: new Date().toISOString(),
   },
 ]
 
@@ -83,6 +92,7 @@ interface ContractsState {
   addContract: (contract: Omit<Contract, 'id' | 'createdAt'>) => void
   updateContract: (id: string, contract: Partial<Contract>) => void
   deleteContract: (id: string) => void
+  updateServiceExecution: (contractId: string, serviceId: string, executedQuantity: number) => void
 }
 
 const ContractsContext = createContext<ContractsState | undefined>(undefined)
@@ -109,8 +119,26 @@ export function ContractsProvider({ children }: { children: React.ReactNode }) {
     setContracts((prev) => prev.filter((contract) => contract.id !== id))
   }
 
+  const updateServiceExecution = (
+    contractId: string,
+    serviceId: string,
+    executedQuantity: number,
+  ) => {
+    setContracts((prev) =>
+      prev.map((contract) => {
+        if (contract.id !== contractId) return contract
+        return {
+          ...contract,
+          services: contract.services.map((s) =>
+            s.id === serviceId ? { ...s, executedQuantity } : s,
+          ),
+        }
+      }),
+    )
+  }
+
   const value = useMemo(
-    () => ({ contracts, addContract, updateContract, deleteContract }),
+    () => ({ contracts, addContract, updateContract, deleteContract, updateServiceExecution }),
     [contracts],
   )
 

@@ -85,7 +85,7 @@ export default function Layout() {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Buscar contratos por título ou parceiro..."
+                placeholder="Buscar contratos por título ou cliente..."
                 className="w-full bg-muted/50 pl-9 rounded-full focus-visible:ring-blue-600"
               />
             </div>
