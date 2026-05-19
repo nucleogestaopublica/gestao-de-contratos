@@ -12,6 +12,7 @@ import {
   Download,
   ChevronDown,
 } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -39,15 +40,72 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { formatDate } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
-import { ContractRecord, getContracts, deleteContract } from '@/services/contracts'
+import { ContractRecord, getContracts, deleteContract, updateContract } from '@/services/contracts'
 import { createAuditLog } from '@/services/audit_logs'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
+
+function ResponsibleCell({
+  contract,
+  onUpdate,
+}: {
+  contract: ContractRecord
+  onUpdate: (id: string, newVal: string, oldVal: string) => void
+}) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [val, setVal] = useState(contract.technical_responsible)
+
+  const handleSave = () => {
+    const trimmed = val.trim()
+    if (trimmed && trimmed !== contract.technical_responsible) {
+      onUpdate(contract.id, trimmed, contract.technical_responsible)
+    } else {
+      setVal(contract.technical_responsible)
+    }
+    setIsEditing(false)
+  }
+
+  if (isEditing) {
+    return (
+      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <Input
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          className="h-8 w-[160px] text-xs px-2"
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSave()
+            if (e.key === 'Escape') {
+              setVal(contract.technical_responsible)
+              setIsEditing(false)
+            }
+          }}
+          onBlur={handleSave}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="group flex items-center gap-2 cursor-pointer rounded py-1 px-1.5 -ml-1.5 hover:bg-slate-100 transition-colors"
+      onClick={(e) => {
+        e.stopPropagation()
+        setIsEditing(true)
+      }}
+      title="Clique para editar"
+    >
+      <span className="text-slate-700 text-sm font-medium">{contract.technical_responsible}</span>
+      <Edit2 className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-slate-400" />
+    </div>
+  )
+}
 
 export default function ContractsPage() {
   const navigate = useNavigate()
@@ -61,6 +119,7 @@ export default function ContractsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [companyFilter, setCompanyFilter] = useState<string[]>([])
+  const [responsibleFilter, setResponsibleFilter] = useState<string>('all')
 
   const loadContracts = async () => {
     try {
@@ -79,6 +138,10 @@ export default function ContractsPage() {
     loadContracts()
   })
 
+  const uniqueResponsibles = useMemo(() => {
+    return Array.from(new Set(contracts.map((c) => c.technical_responsible))).sort()
+  }, [contracts])
+
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
       const matchSearch =
@@ -89,9 +152,30 @@ export default function ContractsPage() {
       const matchStatus = statusFilter === 'all' || c.status === statusFilter
       const matchCompany =
         companyFilter.length === 0 || companyFilter.includes(c.contracted_company)
-      return matchSearch && matchStatus && matchCompany
+      const matchResponsible =
+        responsibleFilter === 'all' || c.technical_responsible === responsibleFilter
+      return matchSearch && matchStatus && matchCompany && matchResponsible
     })
-  }, [contracts, search, statusFilter, companyFilter])
+  }, [contracts, search, statusFilter, companyFilter, responsibleFilter])
+
+  const workloadData = useMemo(() => {
+    const counts: Record<string, number> = {}
+    contracts.forEach((c) => {
+      if (c.status === 'active' || c.status === 'expiring_soon') {
+        counts[c.technical_responsible] = (counts[c.technical_responsible] || 0) + 1
+      }
+    })
+    return Object.entries(counts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+  }, [contracts])
+
+  const chartConfig = {
+    count: {
+      label: 'Contratos Ativos',
+      color: 'hsl(var(--primary))',
+    },
+  }
 
   const handleDelete = async (id: string, contractNumber: string) => {
     if (window.confirm('Tem certeza que deseja excluir este contrato?')) {
@@ -107,6 +191,25 @@ export default function ContractsPage() {
         title: 'Contrato excluído',
         description: 'O contrato foi removido com sucesso.',
       })
+    }
+  }
+
+  const handleUpdateResponsible = async (id: string, newVal: string, oldVal: string) => {
+    try {
+      const contract = contracts.find((c) => c.id === id)
+      await updateContract(id, { technical_responsible: newVal })
+      if (user && contract) {
+        await createAuditLog({
+          user: user.id,
+          action: 'Atualizar Responsável Técnico',
+          resource: contract.contract_number,
+          details: `Alterado de ${oldVal} para ${newVal}`,
+        })
+      }
+      toast({ title: 'Responsável atualizado com sucesso' })
+    } catch (e) {
+      toast({ title: 'Erro ao atualizar', variant: 'destructive' })
+      loadContracts()
     }
   }
 
@@ -221,18 +324,59 @@ export default function ContractsPage() {
         </div>
       </div>
 
+      {workloadData.length > 0 && (
+        <div className="bg-card border rounded-lg shadow-sm p-5">
+          <h2 className="text-sm font-semibold mb-4 text-slate-800 uppercase tracking-wide">
+            Distribuição de Carga de Trabalho (Contratos Ativos)
+          </h2>
+          <ChartContainer config={chartConfig} className="h-[220px] w-full">
+            <BarChart data={workloadData} margin={{ top: 10, right: 10, bottom: 20, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+              <XAxis
+                dataKey="name"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={10}
+                fontSize={12}
+              />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Bar
+                dataKey="count"
+                fill="var(--color-count)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={60}
+              />
+            </BarChart>
+          </ChartContainer>
+        </div>
+      )}
+
       <div className="bg-card border rounded-lg shadow-sm">
         <div className="p-4 border-b flex flex-col md:flex-row gap-4 items-center bg-slate-50/50 rounded-t-lg">
-          <div className="relative w-full md:w-96">
+          <div className="relative w-full md:w-80">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por título, cliente ou responsável..."
+              placeholder="Buscar por título, cliente..."
               className="pl-9 bg-white"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <div className="flex flex-col sm:flex-row w-full md:w-auto gap-2 md:ml-auto">
+            <Select value={responsibleFilter} onValueChange={setResponsibleFilter}>
+              <SelectTrigger className="w-full sm:w-[200px] bg-white">
+                <SelectValue placeholder="Responsável Técnico" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos Responsáveis</SelectItem>
+                {uniqueResponsibles.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-full sm:w-[150px] bg-white">
                 <SelectValue placeholder="Status" />
@@ -292,6 +436,7 @@ export default function ContractsPage() {
                 setSearch('')
                 setStatusFilter('all')
                 setCompanyFilter([])
+                setResponsibleFilter('all')
               }}
             >
               Limpar Filtros
@@ -363,8 +508,8 @@ export default function ContractsPage() {
                       {formatDate(contract.start_date)} a<br />
                       {formatDate(contract.validity_end)}
                     </TableCell>
-                    <TableCell className="text-slate-700 text-sm font-medium">
-                      {contract.technical_responsible}
+                    <TableCell>
+                      <ResponsibleCell contract={contract} onUpdate={handleUpdateResponsible} />
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1.5 mt-1">
