@@ -1,6 +1,16 @@
 import { useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Search, MoreHorizontal, Eye, Edit2, FileDown, Trash2 } from 'lucide-react'
+import {
+  Plus,
+  Search,
+  MoreHorizontal,
+  Eye,
+  Edit2,
+  FileDown,
+  Trash2,
+  Download,
+  ChevronDown,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -18,6 +28,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu'
 import {
   Select,
@@ -38,7 +49,7 @@ export default function ContractsPage() {
   const { contracts, deleteContract } = useContractsStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [companyFilter, setCompanyFilter] = useState<string>('all')
+  const [companyFilter, setCompanyFilter] = useState<string[]>([])
 
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
@@ -47,7 +58,7 @@ export default function ContractsPage() {
         c.client.toLowerCase().includes(search.toLowerCase()) ||
         c.objectDescription.toLowerCase().includes(search.toLowerCase())
       const matchStatus = statusFilter === 'all' || c.status === statusFilter
-      const matchCompany = companyFilter === 'all' || c.contractedCompany === companyFilter
+      const matchCompany = companyFilter.length === 0 || companyFilter.includes(c.contractedCompany)
       return matchSearch && matchStatus && matchCompany
     })
   }, [contracts, search, statusFilter, companyFilter])
@@ -62,6 +73,82 @@ export default function ContractsPage() {
     }
   }
 
+  const handleExport = (format: 'csv' | 'excel') => {
+    const headers = [
+      'Empresa Contratada',
+      'Cliente',
+      'Objeto',
+      'Vigência',
+      'Tipos de Serviço/Quantitativos',
+      'Saldo Executado',
+      'Saldo a Executar',
+    ]
+
+    const rows = filteredContracts.map((c) => {
+      let planned = 0
+      let executed = 0
+      const servicesText = c.services.map((s) => `${s.description}: ${s.totalQuantity}`).join(' | ')
+
+      c.services.forEach((s) => {
+        planned += s.totalQuantity
+        executed += s.executedQuantity
+      })
+
+      const remaining = planned - executed
+      const vigencia = `${formatDate(c.startDate)} a ${formatDate(c.endDate)}`
+
+      return [
+        c.contractedCompany,
+        c.client,
+        `${c.contractNumber} - ${c.title}`,
+        vigencia,
+        servicesText,
+        executed.toString(),
+        remaining.toString(),
+      ]
+    })
+
+    const escapeCSV = (str: string) => `"${str.replace(/"/g, '""')}"`
+
+    let content = ''
+    let mimeType = ''
+    let filename = ''
+
+    if (format === 'csv') {
+      const csvContent = [headers, ...rows].map((row) => row.map(escapeCSV).join(',')).join('\n')
+      content = '\uFEFF' + csvContent // BOM for Excel compatibility with UTF-8
+      mimeType = 'text/csv;charset=utf-8;'
+      filename = 'contratos.csv'
+    } else {
+      const tableRows = [headers, ...rows]
+        .map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`)
+        .join('')
+      content = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="utf-8"></head>
+        <body><table>${tableRows}</table></body>
+        </html>
+      `
+      mimeType = 'application/vnd.ms-excel;charset=utf-8;'
+      filename = 'contratos.xls'
+    }
+
+    const blob = new Blob([content], { type: mimeType })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    toast({
+      title: 'Exportação concluída',
+      description: `O arquivo foi gerado no formato ${format.toUpperCase()}.`,
+    })
+  }
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -69,16 +156,33 @@ export default function ContractsPage() {
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">Gestão de Contratos</h1>
           <p className="text-muted-foreground mt-1">Acompanhe a execução física e os prazos.</p>
         </div>
-        <Button asChild className="bg-blue-600 hover:bg-blue-700 shadow-md">
-          <Link to="/contracts/new">
-            <Plus className="mr-2 h-4 w-4" /> Novo Contrato
-          </Link>
-        </Button>
+        <div className="flex flex-wrap w-full sm:w-auto gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="shadow-sm flex-1 sm:flex-none">
+                <Download className="mr-2 h-4 w-4" /> Exportar
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-[180px]">
+              <DropdownMenuItem onClick={() => handleExport('csv')}>
+                Exportar como CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport('excel')}>
+                Exportar como Excel
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button asChild className="bg-blue-600 hover:bg-blue-700 shadow-md flex-1 sm:flex-none">
+            <Link to="/contracts/new">
+              <Plus className="mr-2 h-4 w-4" /> Novo Contrato
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="bg-card border rounded-lg shadow-sm">
-        <div className="p-4 border-b flex flex-col sm:flex-row gap-4 items-center bg-slate-50/50 rounded-t-lg">
-          <div className="relative w-full sm:w-96">
+        <div className="p-4 border-b flex flex-col md:flex-row gap-4 items-center bg-slate-50/50 rounded-t-lg">
+          <div className="relative w-full md:w-96">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar por título, cliente ou objeto..."
@@ -87,9 +191,9 @@ export default function ContractsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="flex w-full sm:w-auto gap-2 ml-auto">
+          <div className="flex flex-col sm:flex-row w-full md:w-auto gap-2 md:ml-auto">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px] bg-white">
+              <SelectTrigger className="w-full sm:w-[150px] bg-white">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -100,19 +204,35 @@ export default function ContractsPage() {
                 <SelectItem value="draft">Rascunho</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={companyFilter} onValueChange={setCompanyFilter}>
-              <SelectTrigger className="w-[180px] bg-white">
-                <SelectValue placeholder="Empresa Contratada" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as Empresas</SelectItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-[220px] justify-between bg-white font-normal"
+                >
+                  <span className="truncate">
+                    {companyFilter.length === 0
+                      ? 'Todas as Empresas'
+                      : `${companyFilter.length} empresa(s) selecionada(s)`}
+                  </span>
+                  <ChevronDown className="h-4 w-4 opacity-50 flex-shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-[240px]" align="end">
                 {INTERNAL_COMPANIES.map((company) => (
-                  <SelectItem key={company} value={company}>
+                  <DropdownMenuCheckboxItem
+                    key={company}
+                    checked={companyFilter.includes(company)}
+                    onCheckedChange={(checked) => {
+                      if (checked) setCompanyFilter([...companyFilter, company])
+                      else setCompanyFilter(companyFilter.filter((c) => c !== company))
+                    }}
+                  >
                     {company}
-                  </SelectItem>
+                  </DropdownMenuCheckboxItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -130,7 +250,7 @@ export default function ContractsPage() {
               onClick={() => {
                 setSearch('')
                 setStatusFilter('all')
-                setCompanyFilter('all')
+                setCompanyFilter([])
               }}
             >
               Limpar Filtros
