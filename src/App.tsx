@@ -9,6 +9,8 @@ import Index from './pages/Index'
 import ContractsPage from './pages/contracts/ContractsPage'
 import ContractFormPage from './pages/contracts/ContractFormPage'
 import ContractDetailsPage from './pages/contracts/ContractDetailsPage'
+import AuditLogsPage from './pages/audit/AuditLogsPage'
+import RolesPage from './pages/settings/RolesPage'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -24,6 +26,8 @@ const App = () => (
             <Route path="/contracts/new" element={<ContractFormPage />} />
             <Route path="/contracts/:id" element={<ContractDetailsPage />} />
             <Route path="/contracts/:id/edit" element={<ContractFormPage />} />
+            <Route path="/audit" element={<AuditLogsPage />} />
+            <Route path="/settings/roles" element={<RolesPage />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

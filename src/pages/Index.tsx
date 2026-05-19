@@ -1,241 +1,199 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { AlertCircle, TrendingUp, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
-  FileText,
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  ArrowRight,
-  ExternalLink,
-} from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts'
-import useContractsStore from '@/stores/use-contracts-store'
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@/components/ui/chart'
+import useContractsStore, { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { calculateDaysUntil, formatDate } from '@/lib/formatters'
-import { Progress } from '@/components/ui/progress'
 
 export default function Index() {
   const { contracts } = useContractsStore()
 
-  const kpis = useMemo(() => {
-    const activeAndExpiring = contracts.filter(
-      (c) => c.status === 'active' || c.status === 'expiring_soon',
-    )
-    let totalPlanned = 0
-    let totalExecuted = 0
-
-    activeAndExpiring.forEach((c) => {
-      c.services.forEach((s) => {
-        totalPlanned += s.totalQuantity
-        totalExecuted += s.executedQuantity
-      })
-    })
-
-    const expiringSoon = contracts.filter((c) => c.status === 'expiring_soon')
-    const executedRate = totalPlanned > 0 ? Math.round((totalExecuted / totalPlanned) * 100) : 0
-
-    return {
-      totalActive: activeAndExpiring.length,
-      totalPlanned,
-      totalExecuted,
-      executedRate,
-      expiringSoon: expiringSoon.length,
-    }
+  const expiringContracts = useMemo(() => {
+    return contracts
+      .map((c) => ({ ...c, daysUntil: calculateDaysUntil(c.endDate) }))
+      .filter((c) => c.daysUntil > 0 && c.daysUntil <= 90)
+      .sort((a, b) => a.daysUntil - b.daysUntil)
   }, [contracts])
 
   const chartData = useMemo(() => {
-    return contracts
-      .filter((c) => c.status === 'active' || c.status === 'expiring_soon')
-      .map((c) => {
-        let planned = 0
-        let executed = 0
+    return INTERNAL_COMPANIES.map((company) => {
+      const companyContracts = contracts.filter((c) => c.contractedCompany === company)
+      let executado = 0
+      let aExecutar = 0
+      companyContracts.forEach((c) => {
         c.services.forEach((s) => {
-          planned += s.totalQuantity
-          executed += s.executedQuantity
+          executado += s.executedQuantity
+          aExecutar += s.totalQuantity - s.executedQuantity
         })
-        return {
-          name: c.title.substring(0, 15) + (c.title.length > 15 ? '...' : ''),
-          Planejado: planned,
-          Executado: executed,
-        }
       })
-      .slice(0, 6)
+      return {
+        company: company.split(' ')[1] || company.split(' ')[0],
+        executado,
+        aExecutar,
+      }
+    })
   }, [contracts])
 
-  const expiringList = useMemo(() => {
-    return contracts
-      .filter((c) => c.status === 'expiring_soon' || c.status === 'active')
-      .sort((a, b) => new Date(a.endDate).getTime() - new Date(b.endDate).getTime())
-      .slice(0, 5)
-  }, [contracts])
+  const chartConfig = {
+    executado: { label: 'Executado', color: 'hsl(var(--primary))' },
+    aExecutar: { label: 'A Executar', color: 'hsl(var(--muted-foreground))' },
+  }
+
+  let totalExec = 0
+  let totalRem = 0
+  chartData.forEach((d) => {
+    totalExec += d.executado
+    totalRem += d.aExecutar
+  })
+  const totalItems = totalExec + totalRem
+  const execPct = totalItems > 0 ? Math.round((totalExec / totalItems) * 100) : 0
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto animate-fade-in-up">
-      <div>
+    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
+      <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-          Visão Geral de Execução
+          Dashboard de Performance
         </h1>
-        <p className="text-muted-foreground mt-1">
-          Acompanhe o progresso físico e os prazos dos seus contratos.
+        <p className="text-muted-foreground">
+          Visão geral da execução física e alertas de vencimento.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="shadow-subtle hover:shadow-elevation transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-slate-600">
-              Contratos em Andamento
-            </CardTitle>
-            <FileText className="h-4 w-4 text-blue-600" />
+      <Alert className="bg-amber-50 border-amber-200 text-amber-800">
+        <AlertCircle className="h-4 w-4 text-amber-600" />
+        <AlertTitle className="text-amber-800 font-semibold">
+          Modo de Demonstração (Sem Backend)
+        </AlertTitle>
+        <AlertDescription className="text-amber-700/90">
+          Os dados exibidos neste painel (incluindo perfis de acesso e logs) são armazenados
+          localmente e serão perdidos ao recarregar a página. Conecte um backend (Supabase ou Skip
+          Cloud) para persistência real e para habilitar o envio automatizado de e-mails para
+          contratos próximos do vencimento.
+        </AlertDescription>
+      </Alert>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="shadow-sm border-slate-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total de Contratos</CardTitle>
+            <TrendingUp className="h-4 w-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.totalActive}</div>
-            <p className="text-xs text-muted-foreground mt-1">Ativos e vencendo em breve</p>
-          </CardContent>
-        </Card>
-        <Card className="shadow-subtle hover:shadow-elevation transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-slate-600">
-              Serviços Executados
-            </CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.totalExecuted}</div>
+            <div className="text-2xl font-bold text-slate-800">{contracts.length}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              De {kpis.totalPlanned} planejados no total
+              {contracts.filter((c) => c.status === 'active').length} ativos no momento
             </p>
           </CardContent>
         </Card>
-        <Card className="shadow-subtle hover:shadow-elevation transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-slate-600">
-              Taxa de Execução Global
-            </CardTitle>
-            <Activity className="h-4 w-4 text-blue-500" />
+        <Card className="shadow-sm border-slate-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Execução Física Global</CardTitle>
+            <CheckCircle2 className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.executedRate}%</div>
-            <Progress value={kpis.executedRate} className="h-2 mt-2" />
+            <div className="text-2xl font-bold text-blue-700">{execPct}%</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {totalExec} itens executados de {totalItems} planejados
+            </p>
           </CardContent>
         </Card>
-        <Card className="shadow-subtle hover:shadow-elevation transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-slate-600">
-              Vencendo em 30 dias
+        <Card className="shadow-sm border-slate-200 bg-rose-50/30">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-rose-700">
+              Alerta de Vencimento
             </CardTitle>
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <AlertTriangle className="h-4 w-4 text-rose-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.expiringSoon}</div>
-            <p className="text-xs text-amber-600 mt-1 font-medium">Atenção necessária</p>
+            <div className="text-2xl font-bold text-rose-700">{expiringContracts.length}</div>
+            <p className="text-xs text-rose-600/80 mt-1">contratos vencem nos próximos 90 dias</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-7">
-        <Card className="md:col-span-4 shadow-subtle">
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card className="flex flex-col shadow-sm border-slate-200">
           <CardHeader>
-            <CardTitle>Execução Física por Contrato</CardTitle>
+            <CardTitle>Executado vs A Executar</CardTitle>
+            <CardDescription>
+              Resumo de quantitativos por empresa contratada interna
+            </CardDescription>
           </CardHeader>
-          <CardContent className="pl-0">
-            <ChartContainer
-              config={{
-                Planejado: { label: 'Planejado', color: 'hsl(var(--muted-foreground))' },
-                Executado: { label: 'Executado', color: 'hsl(var(--chart-1))' },
-              }}
-              className="h-[300px] w-full"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis
-                    dataKey="name"
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={10}
-                    fontSize={12}
-                  />
-                  <YAxis tickLine={false} axisLine={false} tickMargin={10} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey="Planejado"
-                    fill="var(--color-Planejado)"
-                    radius={[4, 4, 0, 0]}
-                    barSize={24}
-                    opacity={0.5}
-                  />
-                  <Bar
-                    dataKey="Executado"
-                    fill="var(--color-Executado)"
-                    radius={[4, 4, 0, 0]}
-                    barSize={24}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+          <CardContent className="flex-1 min-h-[300px]">
+            <ChartContainer config={chartConfig} className="h-full w-full">
+              <BarChart
+                accessibilityLayer
+                data={chartData}
+                margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis dataKey="company" tickLine={false} axisLine={false} tickMargin={10} />
+                <YAxis tickLine={false} axisLine={false} tickFormatter={(v) => `${v}`} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="executado"
+                  fill="var(--color-executado)"
+                  radius={[4, 4, 0, 0]}
+                  stackId="a"
+                />
+                <Bar
+                  dataKey="aExecutar"
+                  fill="var(--color-aExecutar)"
+                  radius={[4, 4, 0, 0]}
+                  stackId="a"
+                />
+              </BarChart>
             </ChartContainer>
           </CardContent>
         </Card>
 
-        <Card className="md:col-span-3 shadow-subtle flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Vencendo em Breve</CardTitle>
-            <Button variant="ghost" size="sm" asChild className="text-blue-600">
-              <Link to="/contracts">
-                Ver todos <ArrowRight className="ml-1 h-4 w-4" />
-              </Link>
-            </Button>
+        <Card className="flex flex-col shadow-sm border-slate-200">
+          <CardHeader>
+            <CardTitle>Próximos Vencimentos</CardTitle>
+            <CardDescription>
+              Contratos que acionariam alertas automatizados por e-mail.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex-1 overflow-auto pr-2">
-            <div className="space-y-4">
-              {expiringList.map((contract) => {
-                let planned = 0
-                let executed = 0
-                contract.services.forEach((s) => {
-                  planned += s.totalQuantity
-                  executed += s.executedQuantity
-                })
-                const pct = planned > 0 ? Math.round((executed / planned) * 100) : 0
-
-                return (
+          <CardContent className="flex-1 overflow-auto">
+            {expiringContracts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground p-8">
+                <CheckCircle2 className="h-12 w-12 text-emerald-500 mb-4 opacity-50" />
+                <p>Nenhum contrato próximo do vencimento.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {expiringContracts.map((contract) => (
                   <div
                     key={contract.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-slate-50 transition-colors group"
+                    className="flex items-center justify-between p-3 border rounded-lg bg-white shadow-subtle hover:border-slate-300 transition-colors"
                   >
-                    <div className="space-y-2 w-full pr-4">
-                      <div>
-                        <p className="text-sm font-medium leading-none group-hover:text-blue-600 transition-colors">
-                          {contract.title}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">{contract.client}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Progress value={pct} className="h-1.5 flex-1" />
-                        <span className="text-[10px] font-medium text-slate-500 w-8 text-right">
-                          {pct}%
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-amber-600">
-                        Vence em {calculateDaysUntil(contract.endDate)} dias (
-                        {formatDate(contract.endDate)})
+                    <div className="space-y-1 overflow-hidden pr-2">
+                      <p className="font-medium text-sm text-slate-900 truncate">
+                        {contract.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {contract.contractedCompany} • {contract.client}
                       </p>
                     </div>
-                    <Button variant="secondary" size="icon" asChild className="shrink-0">
-                      <Link to={`/contracts/${contract.id}`}>
-                        <ExternalLink className="h-4 w-4" />
-                      </Link>
-                    </Button>
+                    <div className="text-right shrink-0 bg-rose-50 px-3 py-1.5 rounded-md">
+                      <p className="text-sm font-bold text-rose-600">
+                        Vence em {contract.daysUntil} dias
+                      </p>
+                      <p className="text-xs text-rose-600/70">{formatDate(contract.endDate)}</p>
+                    </div>
                   </div>
-                )
-              })}
-              {expiringList.length === 0 && (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  Nenhum contrato próximo ao vencimento.
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

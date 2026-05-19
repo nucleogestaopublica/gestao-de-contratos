@@ -24,7 +24,9 @@ export default function ContractDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { contracts, updateServiceExecution } = useContractsStore()
+  const { contracts, updateServiceExecution, currentUser, roles } = useContractsStore()
+  const userRole = roles.find((r) => r.id === currentUser?.roleId)
+  const canEdit = userRole?.permissions.editContracts
 
   const contract = useMemo(() => contracts.find((c) => c.id === id), [id, contracts])
 
@@ -87,13 +89,15 @@ export default function ContractDetailsPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to={`/contracts/${contract.id}/edit`}>
-              <Edit2 className="mr-2 h-4 w-4" /> Editar Configurações
-            </Link>
-          </Button>
-        </div>
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link to={`/contracts/${contract.id}/edit`}>
+                <Edit2 className="mr-2 h-4 w-4" /> Editar Configurações
+              </Link>
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -140,53 +144,54 @@ export default function ContractDetailsPage() {
                       <div className="flex items-center gap-4">
                         <Progress value={pct} className="h-2 flex-1" />
 
-                        {isEditing ? (
-                          <div className="flex items-center gap-1 bg-white border rounded shadow-sm p-1">
+                        {canEdit &&
+                          (isEditing ? (
+                            <div className="flex items-center gap-1 bg-white border rounded shadow-sm p-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() => setTempExecVal(Math.max(0, tempExecVal - 1))}
+                              >
+                                <Minus className="h-3 w-3" />
+                              </Button>
+                              <span className="w-8 text-center text-sm font-semibold">
+                                {tempExecVal}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() =>
+                                  setTempExecVal(Math.min(service.totalQuantity, tempExecVal + 1))
+                                }
+                              >
+                                <Plus className="h-3 w-3" />
+                              </Button>
+                              <Separator orientation="vertical" className="h-4 mx-1" />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-emerald-600"
+                                onClick={() => handleSaveEdit(service.id, service.totalQuantity)}
+                              >
+                                <Save className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ) : (
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() => setTempExecVal(Math.max(0, tempExecVal - 1))}
+                              variant="secondary"
+                              size="sm"
+                              className="h-8 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => handleStartEdit(service.id, service.executedQuantity)}
                             >
-                              <Minus className="h-3 w-3" />
+                              Lançar Execução
                             </Button>
-                            <span className="w-8 text-center text-sm font-semibold">
-                              {tempExecVal}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() =>
-                                setTempExecVal(Math.min(service.totalQuantity, tempExecVal + 1))
-                              }
-                            >
-                              <Plus className="h-3 w-3" />
-                            </Button>
-                            <Separator orientation="vertical" className="h-4 mx-1" />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 text-emerald-600"
-                              onClick={() => handleSaveEdit(service.id, service.totalQuantity)}
-                            >
-                              <Save className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="h-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={() => handleStartEdit(service.id, service.executedQuantity)}
-                          >
-                            Lançar Execução
-                          </Button>
-                        )}
+                          ))}
                       </div>
                     </div>
                   )

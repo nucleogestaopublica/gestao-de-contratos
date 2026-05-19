@@ -47,7 +47,10 @@ import { useToast } from '@/hooks/use-toast'
 export default function ContractsPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { contracts, deleteContract } = useContractsStore()
+  const { contracts, deleteContract, currentUser, roles } = useContractsStore()
+  const userRole = roles.find((r) => r.id === currentUser?.roleId)
+  const canEdit = userRole?.permissions.editContracts
+  const canDelete = userRole?.permissions.deleteContracts
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [companyFilter, setCompanyFilter] = useState<string[]>([])
@@ -173,11 +176,13 @@ export default function ContractsPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button asChild className="bg-blue-600 hover:bg-blue-700 shadow-md flex-1 sm:flex-none">
-            <Link to="/contracts/new">
-              <Plus className="mr-2 h-4 w-4" /> Novo Contrato
-            </Link>
-          </Button>
+          {canEdit && (
+            <Button asChild className="bg-blue-600 hover:bg-blue-700 shadow-md flex-1 sm:flex-none">
+              <Link to="/contracts/new">
+                <Plus className="mr-2 h-4 w-4" /> Novo Contrato
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -349,11 +354,13 @@ export default function ContractsPage() {
                           <DropdownMenuItem onClick={() => navigate(`/contracts/${contract.id}`)}>
                             <Eye className="mr-2 h-4 w-4 text-slate-500" /> Ver Detalhes
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => navigate(`/contracts/${contract.id}/edit`)}
-                          >
-                            <Edit2 className="mr-2 h-4 w-4 text-blue-500" /> Editar
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem
+                              onClick={() => navigate(`/contracts/${contract.id}/edit`)}
+                            >
+                              <Edit2 className="mr-2 h-4 w-4 text-blue-500" /> Editar
+                            </DropdownMenuItem>
+                          )}
                           {contract.fileUrl && (
                             <DropdownMenuItem asChild>
                               <a
@@ -370,13 +377,17 @@ export default function ContractsPage() {
                           <DropdownMenuItem>
                             <FileDown className="mr-2 h-4 w-4 text-slate-500" /> Relatório PDF
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(contract.id)}
-                            className="text-rose-600 focus:text-rose-600 focus:bg-rose-50"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                          </DropdownMenuItem>
+                          {canDelete && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => handleDelete(contract.id)}
+                                className="text-rose-600 focus:text-rose-600 focus:bg-rose-50"
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
