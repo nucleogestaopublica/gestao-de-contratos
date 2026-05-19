@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,6 +11,10 @@ import {
   ListChecks,
   Plus,
   Trash2,
+  UploadCloud,
+  Loader2,
+  FileText,
+  X,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -58,6 +62,8 @@ const formSchema = z.object({
   endDate: z.string().min(1, 'Data de vencimento obrigatória'),
   status: z.string().min(1, 'Status obrigatório'),
   services: z.array(serviceSchema).min(1, 'Adicione pelo menos um serviço na programação'),
+  fileUrl: z.string().optional(),
+  fileName: z.string().optional(),
 })
 
 export default function ContractFormPage() {
@@ -65,6 +71,9 @@ export default function ContractFormPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const { contracts, addContract, updateContract } = useContractsStore()
+
+  const [isExtracting, setIsExtracting] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(id)
   const existingContract = useMemo(() => contracts.find((c) => c.id === id), [id, contracts])
@@ -98,6 +107,67 @@ export default function ContractFormPage() {
       })
     }
   }, [isEditing, existingContract, form])
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (file.type !== 'application/pdf') {
+      toast({
+        title: 'Formato inválido',
+        description: 'Por favor, envie um arquivo PDF.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const fileUrl = URL.createObjectURL(file)
+    form.setValue('fileUrl', fileUrl)
+    form.setValue('fileName', file.name)
+
+    setIsExtracting(true)
+
+    // Simula extração de dados do PDF
+    setTimeout(() => {
+      form.setValue('title', file.name.replace('.pdf', ''))
+      if (!form.getValues('contractNumber')) {
+        form.setValue(
+          'contractNumber',
+          `CTR-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)
+            .toString()
+            .padStart(3, '0')}`,
+        )
+      }
+      form.setValue('client', 'Cliente Extraído do PDF')
+      form.setValue('contractedCompany', INTERNAL_COMPANIES[0])
+      form.setValue(
+        'objectDescription',
+        'Serviços descritos e identificados automaticamente no documento.',
+      )
+
+      const today = new Date()
+      const nextYear = new Date()
+      nextYear.setFullYear(today.getFullYear() + 1)
+
+      form.setValue('startDate', today.toISOString().split('T')[0])
+      form.setValue('endDate', nextYear.toISOString().split('T')[0])
+
+      form.setValue('services', [
+        { description: 'Consultoria e Serviços Gerais', totalQuantity: 100, executedQuantity: 0 },
+      ])
+
+      setIsExtracting(false)
+      toast({
+        title: 'Dados Extraídos',
+        description: 'As informações do contrato foram preenchidas automaticamente.',
+      })
+    }, 2500)
+  }
+
+  const removeFile = () => {
+    form.setValue('fileUrl', undefined)
+    form.setValue('fileName', undefined)
+  }
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
     try {
@@ -147,6 +217,99 @@ export default function ContractFormPage() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <Card className="shadow-subtle border-slate-200">
+            <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileText className="h-5 w-5 text-blue-600" />
+                Documento do Contrato
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6">
+              {!form.watch('fileUrl') ? (
+                <div
+                  className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+                    isExtracting
+                      ? 'bg-slate-50 border-slate-200'
+                      : 'hover:bg-slate-50 border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    className="hidden"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    disabled={isExtracting}
+                  />
+                  {isExtracting ? (
+                    <div className="flex flex-col items-center justify-center space-y-4">
+                      <Loader2 className="h-10 w-10 text-blue-600 animate-spin" />
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          Lendo documento e extraindo dados...
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Isso pode levar alguns segundos.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center space-y-4">
+                      <div className="h-12 w-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                        <UploadCloud className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          Clique ou arraste um arquivo PDF
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Extrairemos os dados automaticamente para preencher o formulário
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        Selecionar Arquivo
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 bg-rose-100 text-rose-600 rounded-lg flex items-center justify-center">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 line-clamp-1">
+                        {form.watch('fileName')}
+                      </p>
+                      <a
+                        href={form.watch('fileUrl')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-blue-600 hover:underline"
+                      >
+                        Visualizar Arquivo
+                      </a>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-slate-500 hover:text-rose-600 hover:bg-rose-50"
+                    onClick={removeFile}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
               <CardTitle className="text-lg flex items-center gap-2">

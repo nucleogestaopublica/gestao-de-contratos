@@ -21,6 +21,8 @@ export interface Contract {
   status: ContractStatus
   services: ServiceItem[]
   createdAt: string
+  fileUrl?: string
+  fileName?: string
 }
 
 export const INTERNAL_COMPANIES = [

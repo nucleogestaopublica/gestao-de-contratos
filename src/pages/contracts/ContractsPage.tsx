@@ -7,6 +7,7 @@ import {
   Eye,
   Edit2,
   FileDown,
+  FileText,
   Trash2,
   Download,
   ChevronDown,
@@ -292,8 +293,26 @@ export default function ContractsPage() {
                     </TableCell>
                     <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
                     <TableCell>
-                      <div className="font-medium text-slate-900">{contract.title}</div>
-                      <div className="text-xs text-muted-foreground">{contract.contractNumber}</div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-slate-900">{contract.title}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {contract.contractNumber}
+                          </div>
+                        </div>
+                        {contract.fileUrl && (
+                          <a
+                            href={contract.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-slate-400 hover:text-blue-600 transition-colors shrink-0 mt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                            title="Ver documento PDF"
+                          >
+                            <FileText className="h-4 w-4" />
+                          </a>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-slate-600 text-sm whitespace-nowrap">
                       {formatDate(contract.startDate)} a<br />
@@ -335,6 +354,19 @@ export default function ContractsPage() {
                           >
                             <Edit2 className="mr-2 h-4 w-4 text-blue-500" /> Editar
                           </DropdownMenuItem>
+                          {contract.fileUrl && (
+                            <DropdownMenuItem asChild>
+                              <a
+                                href={contract.fileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="cursor-pointer flex items-center w-full"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <FileText className="mr-2 h-4 w-4 text-blue-500" /> Ver Arquivo PDF
+                              </a>
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem>
                             <FileDown className="mr-2 h-4 w-4 text-slate-500" /> Relatório PDF
                           </DropdownMenuItem>

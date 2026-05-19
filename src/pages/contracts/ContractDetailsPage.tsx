@@ -226,6 +226,21 @@ export default function ContractDetailsPage() {
                 </p>
               </div>
               <Separator />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
+                  <FileText className="h-4 w-4" /> Documento Anexo
+                </p>
+                {contract.fileUrl ? (
+                  <Button variant="outline" size="sm" asChild className="w-full justify-start mt-2">
+                    <a href={contract.fileUrl} target="_blank" rel="noopener noreferrer">
+                      <FileText className="h-4 w-4 mr-2" /> {contract.fileName || 'Visualizar PDF'}
+                    </a>
+                  </Button>
+                ) : (
+                  <p className="text-sm text-slate-500 italic mt-1">Nenhum documento anexado.</p>
+                )}
+              </div>
+              <Separator />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
