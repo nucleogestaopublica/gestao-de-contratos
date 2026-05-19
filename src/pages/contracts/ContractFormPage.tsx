@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import {
   ArrowLeft,
-  Building2,
-  Calendar as CalendarIcon,
   FileSignature,
   ListChecks,
   Plus,
@@ -21,7 +19,6 @@ import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -37,8 +34,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import useContractsStore, { ContractStatus, INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
+import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { useToast } from '@/hooks/use-toast'
+import pb from '@/lib/pocketbase/client'
+import { getContract, updateContract, createContract, ContractRecord } from '@/services/contracts'
+import { createAuditLog } from '@/services/audit_logs'
+import { useAuth } from '@/hooks/use-auth'
 
 const serviceSchema = z
   .object({
@@ -54,40 +55,41 @@ const serviceSchema = z
 
 const formSchema = z.object({
   title: z.string().min(5, 'Título deve ter no mínimo 5 caracteres'),
-  contractNumber: z.string().min(3, 'Número obrigatório'),
+  contract_number: z.string().min(3, 'Número obrigatório'),
   client: z.string().min(3, 'Nome do cliente obrigatório'),
-  contractedCompany: z.string().min(1, 'Selecione a empresa contratada'),
-  objectDescription: z.string().min(5, 'Objeto do contrato obrigatório'),
-  startDate: z.string().min(1, 'Data de início obrigatória'),
-  endDate: z.string().min(1, 'Data de vencimento obrigatória'),
+  contracted_company: z.string().min(1, 'Selecione a empresa contratada'),
+  object: z.string().min(5, 'Objeto do contrato obrigatório'),
+  start_date: z.string().min(1, 'Data de início obrigatória'),
+  validity_end: z.string().min(1, 'Data de vencimento obrigatória'),
+  technical_responsible: z.string().min(3, 'Responsável Técnico obrigatório'),
   status: z.string().min(1, 'Status obrigatório'),
   services: z.array(serviceSchema).min(1, 'Adicione pelo menos um serviço na programação'),
-  fileUrl: z.string().optional(),
-  fileName: z.string().optional(),
+  pdf_file: z.any().optional(),
 })
 
 export default function ContractFormPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { contracts, addContract, updateContract } = useContractsStore()
+  const { user } = useAuth()
 
   const [isExtracting, setIsExtracting] = useState(false)
+  const [existingPdfUrl, setExistingPdfUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(id)
-  const existingContract = useMemo(() => contracts.find((c) => c.id === id), [id, contracts])
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
-      contractNumber: '',
+      contract_number: '',
       client: '',
-      contractedCompany: '',
-      objectDescription: '',
-      startDate: '',
-      endDate: '',
+      contracted_company: '',
+      object: '',
+      start_date: '',
+      validity_end: '',
+      technical_responsible: '',
       status: 'draft',
       services: [{ description: '', totalQuantity: 1, executedQuantity: 0 }],
     },
@@ -99,14 +101,21 @@ export default function ContractFormPage() {
   })
 
   useEffect(() => {
-    if (isEditing && existingContract) {
-      form.reset({
-        ...existingContract,
-        startDate: existingContract.startDate.split('T')[0],
-        endDate: existingContract.endDate.split('T')[0],
-      })
+    if (isEditing && id) {
+      getContract(id)
+        .then((data) => {
+          form.reset({
+            ...data,
+            start_date: data.start_date.split('T')[0],
+            validity_end: data.validity_end.split('T')[0],
+          })
+          if (data.pdf_file) {
+            setExistingPdfUrl(pb.files.getURL(data, data.pdf_file))
+          }
+        })
+        .catch((err) => console.error(err))
     }
-  }, [isEditing, existingContract, form])
+  }, [isEditing, id, form])
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -121,76 +130,93 @@ export default function ContractFormPage() {
       return
     }
 
-    const fileUrl = URL.createObjectURL(file)
-    form.setValue('fileUrl', fileUrl)
-    form.setValue('fileName', file.name)
-
+    form.setValue('pdf_file', file)
+    setExistingPdfUrl(file.name)
     setIsExtracting(true)
 
-    // Simula extração de dados do PDF
     setTimeout(() => {
       form.setValue('title', file.name.replace('.pdf', ''))
-      if (!form.getValues('contractNumber')) {
+      if (!form.getValues('contract_number')) {
         form.setValue(
-          'contractNumber',
+          'contract_number',
           `CTR-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)
             .toString()
             .padStart(3, '0')}`,
         )
       }
       form.setValue('client', 'Cliente Extraído do PDF')
-      form.setValue('contractedCompany', INTERNAL_COMPANIES[0])
-      form.setValue(
-        'objectDescription',
-        'Serviços descritos e identificados automaticamente no documento.',
-      )
+      form.setValue('contracted_company', INTERNAL_COMPANIES[0])
+      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
+      form.setValue('technical_responsible', 'Engenheiro Padrão')
 
       const today = new Date()
       const nextYear = new Date()
       nextYear.setFullYear(today.getFullYear() + 1)
 
-      form.setValue('startDate', today.toISOString().split('T')[0])
-      form.setValue('endDate', nextYear.toISOString().split('T')[0])
-
-      form.setValue('services', [
-        { description: 'Consultoria e Serviços Gerais', totalQuantity: 100, executedQuantity: 0 },
-      ])
+      form.setValue('start_date', today.toISOString().split('T')[0])
+      form.setValue('validity_end', nextYear.toISOString().split('T')[0])
 
       setIsExtracting(false)
       toast({
         title: 'Dados Extraídos',
         description: 'As informações do contrato foram preenchidas automaticamente.',
       })
-    }, 2500)
+    }, 1500)
   }
 
   const removeFile = () => {
-    form.setValue('fileUrl', undefined)
-    form.setValue('fileName', undefined)
+    form.setValue('pdf_file', undefined)
+    setExistingPdfUrl(null)
   }
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      const dataToSave = {
-        ...values,
-        startDate: new Date(values.startDate).toISOString(),
-        endDate: new Date(values.endDate).toISOString(),
-        status: values.status as ContractStatus,
-        services: values.services.map((s) => ({
-          ...s,
-          id: s.id || Math.random().toString(36).substr(2, 9),
-        })),
+      const formData = new FormData()
+      formData.append('title', values.title)
+      formData.append('contract_number', values.contract_number)
+      formData.append('client', values.client)
+      formData.append('contracted_company', values.contracted_company)
+      formData.append('object', values.object)
+      formData.append('start_date', new Date(values.start_date).toISOString())
+      formData.append('validity_end', new Date(values.validity_end).toISOString())
+      formData.append('technical_responsible', values.technical_responsible)
+      formData.append('status', values.status)
+      formData.append(
+        'services',
+        JSON.stringify(
+          values.services.map((s) => ({
+            ...s,
+            id: s.id || Math.random().toString(36).substr(2, 9),
+          })),
+        ),
+      )
+
+      if (values.pdf_file instanceof File) {
+        formData.append('pdf_file', values.pdf_file)
       }
 
       if (isEditing && id) {
-        updateContract(id, dataToSave)
+        await updateContract(id, formData)
+        if (user)
+          await createAuditLog({
+            user: user.id,
+            action: 'Editar Contrato',
+            resource: values.contract_number,
+          })
         toast({ title: 'Sucesso', description: 'Contrato atualizado com sucesso!' })
       } else {
-        addContract(dataToSave)
+        await createContract(formData)
+        if (user)
+          await createAuditLog({
+            user: user.id,
+            action: 'Criar Contrato',
+            resource: values.contract_number,
+          })
         toast({ title: 'Sucesso', description: 'Contrato criado com sucesso!' })
       }
       navigate('/contracts')
     } catch (error) {
+      console.error(error)
       toast({
         variant: 'destructive',
         title: 'Erro',
@@ -220,18 +246,13 @@ export default function ContractFormPage() {
           <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
               <CardTitle className="text-lg flex items-center gap-2">
-                <FileText className="h-5 w-5 text-blue-600" />
-                Documento do Contrato
+                <FileText className="h-5 w-5 text-blue-600" /> Documento do Contrato
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
-              {!form.watch('fileUrl') ? (
+              {!existingPdfUrl ? (
                 <div
-                  className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-                    isExtracting
-                      ? 'bg-slate-50 border-slate-200'
-                      : 'hover:bg-slate-50 border-slate-300'
-                  }`}
+                  className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${isExtracting ? 'bg-slate-50 border-slate-200' : 'hover:bg-slate-50 border-slate-300'}`}
                 >
                   <input
                     type="file"
@@ -245,12 +266,7 @@ export default function ContractFormPage() {
                     <div className="flex flex-col items-center justify-center space-y-4">
                       <Loader2 className="h-10 w-10 text-blue-600 animate-spin" />
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          Lendo documento e extraindo dados...
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Isso pode levar alguns segundos.
-                        </p>
+                        <p className="text-sm font-semibold text-slate-900">Lendo documento...</p>
                       </div>
                     </div>
                   ) : (
@@ -261,9 +277,6 @@ export default function ContractFormPage() {
                       <div>
                         <p className="text-sm font-semibold text-slate-900">
                           Clique ou arraste um arquivo PDF
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Extrairemos os dados automaticamente para preencher o formulário
                         </p>
                       </div>
                       <Button
@@ -284,16 +297,18 @@ export default function ContractFormPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-slate-900 line-clamp-1">
-                        {form.watch('fileName')}
+                        Documento PDF Anexado
                       </p>
-                      <a
-                        href={form.watch('fileUrl')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-blue-600 hover:underline"
-                      >
-                        Visualizar Arquivo
-                      </a>
+                      {existingPdfUrl.startsWith('http') && (
+                        <a
+                          href={existingPdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-blue-600 hover:underline"
+                        >
+                          Visualizar Arquivo
+                        </a>
+                      )}
                     </div>
                   </div>
                   <Button
@@ -313,8 +328,7 @@ export default function ContractFormPage() {
           <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
               <CardTitle className="text-lg flex items-center gap-2">
-                <FileSignature className="h-5 w-5 text-blue-600" />
-                Informações Gerais
+                <FileSignature className="h-5 w-5 text-blue-600" /> Informações Gerais
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -333,7 +347,7 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="contractNumber"
+                name="contract_number"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Número do Contrato</FormLabel>
@@ -359,10 +373,10 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="contractedCompany"
+                name="contracted_company"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Empresa Contratada (Grupo Interno)</FormLabel>
+                    <FormLabel>Empresa Contratada</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
@@ -370,7 +384,7 @@ export default function ContractFormPage() {
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Selecione a empresa..." />
+                          <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -387,7 +401,7 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="objectDescription"
+                name="object"
                 render={({ field }) => (
                   <FormItem className="col-span-2">
                     <FormLabel>Objeto do Contrato</FormLabel>
@@ -404,7 +418,7 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="startDate"
+                name="start_date"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Início da Vigência</FormLabel>
@@ -417,7 +431,7 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="endDate"
+                name="validity_end"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Término da Vigência</FormLabel>
@@ -430,9 +444,22 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
+                name="technical_responsible"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Responsável Técnico</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Nome do responsável" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="status"
                 render={({ field }) => (
-                  <FormItem className="col-span-2">
+                  <FormItem>
                     <FormLabel>Status Atual</FormLabel>
                     <Select
                       onValueChange={field.onChange}
@@ -440,7 +467,7 @@ export default function ContractFormPage() {
                       value={field.value}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full md:w-1/2">
+                        <SelectTrigger>
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                       </FormControl>
@@ -461,8 +488,7 @@ export default function ContractFormPage() {
           <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
               <CardTitle className="text-lg flex items-center gap-2">
-                <ListChecks className="h-5 w-5 text-blue-600" />
-                Cronograma Físico e Serviços
+                <ListChecks className="h-5 w-5 text-blue-600" /> Cronograma Físico e Serviços
               </CardTitle>
               <Button
                 type="button"
@@ -491,7 +517,7 @@ export default function ContractFormPage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="text-xs text-slate-500 uppercase font-semibold">
-                            Descrição do Serviço / Entrega
+                            Descrição
                           </FormLabel>
                           <FormControl>
                             <Input placeholder="Ex: Visita Técnica" {...field} />
@@ -540,7 +566,7 @@ export default function ContractFormPage() {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                      className="text-rose-500"
                       onClick={() => remove(index)}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -548,11 +574,6 @@ export default function ContractFormPage() {
                   </div>
                 </div>
               ))}
-              {form.formState.errors.services?.root && (
-                <p className="text-sm font-medium text-destructive">
-                  {form.formState.errors.services.root.message}
-                </p>
-              )}
             </CardContent>
           </Card>
 

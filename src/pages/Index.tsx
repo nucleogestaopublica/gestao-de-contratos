@@ -1,7 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { AlertCircle, TrendingUp, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   ChartContainer,
@@ -10,26 +9,44 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart'
-import useContractsStore, { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
+import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { calculateDaysUntil, formatDate } from '@/lib/formatters'
+import { ContractRecord, getContracts } from '@/services/contracts'
+import { useRealtime } from '@/hooks/use-realtime'
 
 export default function Index() {
-  const { contracts } = useContractsStore()
+  const [contracts, setContracts] = useState<ContractRecord[]>([])
+
+  const loadContracts = async () => {
+    try {
+      const data = await getContracts()
+      setContracts(data)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  useEffect(() => {
+    loadContracts()
+  }, [])
+  useRealtime('contracts', () => {
+    loadContracts()
+  })
 
   const expiringContracts = useMemo(() => {
     return contracts
-      .map((c) => ({ ...c, daysUntil: calculateDaysUntil(c.endDate) }))
+      .map((c) => ({ ...c, daysUntil: calculateDaysUntil(c.validity_end) }))
       .filter((c) => c.daysUntil > 0 && c.daysUntil <= 90)
       .sort((a, b) => a.daysUntil - b.daysUntil)
   }, [contracts])
 
   const chartData = useMemo(() => {
     return INTERNAL_COMPANIES.map((company) => {
-      const companyContracts = contracts.filter((c) => c.contractedCompany === company)
+      const companyContracts = contracts.filter((c) => c.contracted_company === company)
       let executado = 0
       let aExecutar = 0
       companyContracts.forEach((c) => {
-        c.services.forEach((s) => {
+        c.services?.forEach((s) => {
           executado += s.executedQuantity
           aExecutar += s.totalQuantity - s.executedQuantity
         })
@@ -66,19 +83,6 @@ export default function Index() {
           Visão geral da execução física e alertas de vencimento.
         </p>
       </div>
-
-      <Alert className="bg-amber-50 border-amber-200 text-amber-800">
-        <AlertCircle className="h-4 w-4 text-amber-600" />
-        <AlertTitle className="text-amber-800 font-semibold">
-          Modo de Demonstração (Sem Backend)
-        </AlertTitle>
-        <AlertDescription className="text-amber-700/90">
-          Os dados exibidos neste painel (incluindo perfis de acesso e logs) são armazenados
-          localmente e serão perdidos ao recarregar a página. Conecte um backend (Supabase ou Skip
-          Cloud) para persistência real e para habilitar o envio automatizado de e-mails para
-          contratos próximos do vencimento.
-        </AlertDescription>
-      </Alert>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="shadow-sm border-slate-200">
@@ -160,7 +164,7 @@ export default function Index() {
           <CardHeader>
             <CardTitle>Próximos Vencimentos</CardTitle>
             <CardDescription>
-              Contratos que acionariam alertas automatizados por e-mail.
+              Contratos que acionariam alertas e seu RT responsável.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-1 overflow-auto">
@@ -181,14 +185,20 @@ export default function Index() {
                         {contract.title}
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {contract.contractedCompany} • {contract.client}
+                        RT:{' '}
+                        <span className="font-semibold text-slate-700">
+                          {contract.technical_responsible}
+                        </span>{' '}
+                        • {contract.contracted_company}
                       </p>
                     </div>
                     <div className="text-right shrink-0 bg-rose-50 px-3 py-1.5 rounded-md">
                       <p className="text-sm font-bold text-rose-600">
                         Vence em {contract.daysUntil} dias
                       </p>
-                      <p className="text-xs text-rose-600/70">{formatDate(contract.endDate)}</p>
+                      <p className="text-xs text-rose-600/70">
+                        {formatDate(contract.validity_end)}
+                      </p>
                     </div>
                   </div>
                 ))}

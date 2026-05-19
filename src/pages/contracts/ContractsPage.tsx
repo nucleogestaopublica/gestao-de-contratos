@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Plus,
@@ -39,37 +39,70 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
-import useContractsStore, { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
+import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { formatDate } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useToast } from '@/hooks/use-toast'
+import pb from '@/lib/pocketbase/client'
+import { ContractRecord, getContracts, deleteContract } from '@/services/contracts'
+import { createAuditLog } from '@/services/audit_logs'
+import { useRealtime } from '@/hooks/use-realtime'
+import { useAuth } from '@/hooks/use-auth'
 
 export default function ContractsPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { contracts, deleteContract, currentUser, roles } = useContractsStore()
-  const userRole = roles.find((r) => r.id === currentUser?.roleId)
-  const canEdit = userRole?.permissions.editContracts
-  const canDelete = userRole?.permissions.deleteContracts
+  const { user } = useAuth()
+
+  const [contracts, setContracts] = useState<ContractRecord[]>([])
+  const canEdit = true
+  const canDelete = true
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [companyFilter, setCompanyFilter] = useState<string[]>([])
+
+  const loadContracts = async () => {
+    try {
+      const data = await getContracts()
+      setContracts(data)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  useEffect(() => {
+    loadContracts()
+  }, [])
+
+  useRealtime('contracts', () => {
+    loadContracts()
+  })
 
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
       const matchSearch =
         c.title.toLowerCase().includes(search.toLowerCase()) ||
         c.client.toLowerCase().includes(search.toLowerCase()) ||
-        c.objectDescription.toLowerCase().includes(search.toLowerCase())
+        c.object.toLowerCase().includes(search.toLowerCase()) ||
+        c.technical_responsible.toLowerCase().includes(search.toLowerCase())
       const matchStatus = statusFilter === 'all' || c.status === statusFilter
-      const matchCompany = companyFilter.length === 0 || companyFilter.includes(c.contractedCompany)
+      const matchCompany =
+        companyFilter.length === 0 || companyFilter.includes(c.contracted_company)
       return matchSearch && matchStatus && matchCompany
     })
   }, [contracts, search, statusFilter, companyFilter])
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string, contractNumber: string) => {
     if (window.confirm('Tem certeza que deseja excluir este contrato?')) {
-      deleteContract(id)
+      await deleteContract(id)
+      if (user) {
+        await createAuditLog({
+          user: user.id,
+          action: 'Excluir Contrato',
+          resource: contractNumber,
+        })
+      }
       toast({
         title: 'Contrato excluído',
         description: 'O contrato foi removido com sucesso.',
@@ -83,6 +116,7 @@ export default function ContractsPage() {
       'Cliente',
       'Objeto',
       'Vigência',
+      'Responsável Técnico',
       'Tipos de Serviço/Quantitativos',
       'Saldo Executado',
       'Saldo a Executar',
@@ -91,21 +125,23 @@ export default function ContractsPage() {
     const rows = filteredContracts.map((c) => {
       let planned = 0
       let executed = 0
-      const servicesText = c.services.map((s) => `${s.description}: ${s.totalQuantity}`).join(' | ')
+      const servicesText =
+        c.services?.map((s) => `${s.description}: ${s.totalQuantity}`).join(' | ') || ''
 
-      c.services.forEach((s) => {
+      c.services?.forEach((s) => {
         planned += s.totalQuantity
         executed += s.executedQuantity
       })
 
       const remaining = planned - executed
-      const vigencia = `${formatDate(c.startDate)} a ${formatDate(c.endDate)}`
+      const vigencia = `${formatDate(c.start_date)} a ${formatDate(c.validity_end)}`
 
       return [
-        c.contractedCompany,
+        c.contracted_company,
         c.client,
-        `${c.contractNumber} - ${c.title}`,
+        `${c.contract_number} - ${c.title}`,
         vigencia,
+        c.technical_responsible,
         servicesText,
         executed.toString(),
         remaining.toString(),
@@ -113,14 +149,13 @@ export default function ContractsPage() {
     })
 
     const escapeCSV = (str: string) => `"${str.replace(/"/g, '""')}"`
-
     let content = ''
     let mimeType = ''
     let filename = ''
 
     if (format === 'csv') {
       const csvContent = [headers, ...rows].map((row) => row.map(escapeCSV).join(',')).join('\n')
-      content = '\uFEFF' + csvContent // BOM for Excel compatibility with UTF-8
+      content = '\uFEFF' + csvContent
       mimeType = 'text/csv;charset=utf-8;'
       filename = 'contratos.csv'
     } else {
@@ -191,7 +226,7 @@ export default function ContractsPage() {
           <div className="relative w-full md:w-96">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por título, cliente ou objeto..."
+              placeholder="Buscar por título, cliente ou responsável..."
               className="pl-9 bg-white"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -270,7 +305,8 @@ export default function ContractsPage() {
                 <TableHead className="font-semibold text-slate-900">Cliente</TableHead>
                 <TableHead className="font-semibold text-slate-900">Objeto</TableHead>
                 <TableHead className="font-semibold text-slate-900">Vigência</TableHead>
-                <TableHead className="font-semibold text-slate-900 w-[200px]">
+                <TableHead className="font-semibold text-slate-900">Responsável Técnico</TableHead>
+                <TableHead className="font-semibold text-slate-900 w-[180px]">
                   Execução Física
                 </TableHead>
                 <TableHead className="font-semibold text-slate-900">Status</TableHead>
@@ -281,11 +317,15 @@ export default function ContractsPage() {
               {filteredContracts.map((contract) => {
                 let planned = 0
                 let executed = 0
-                contract.services.forEach((s) => {
+                contract.services?.forEach((s) => {
                   planned += s.totalQuantity
                   executed += s.executedQuantity
                 })
                 const pct = planned > 0 ? Math.round((executed / planned) * 100) : 0
+
+                const fileUrl = contract.pdf_file
+                  ? pb.files.getURL(contract, contract.pdf_file)
+                  : null
 
                 return (
                   <TableRow
@@ -294,7 +334,7 @@ export default function ContractsPage() {
                     onClick={() => navigate(`/contracts/${contract.id}`)}
                   >
                     <TableCell className="text-slate-600 text-sm">
-                      {contract.contractedCompany}
+                      {contract.contracted_company}
                     </TableCell>
                     <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
                     <TableCell>
@@ -302,12 +342,12 @@ export default function ContractsPage() {
                         <div>
                           <div className="font-medium text-slate-900">{contract.title}</div>
                           <div className="text-xs text-muted-foreground">
-                            {contract.contractNumber}
+                            {contract.contract_number}
                           </div>
                         </div>
-                        {contract.fileUrl && (
+                        {fileUrl && (
                           <a
-                            href={contract.fileUrl}
+                            href={fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-slate-400 hover:text-blue-600 transition-colors shrink-0 mt-0.5"
@@ -320,8 +360,11 @@ export default function ContractsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-slate-600 text-sm whitespace-nowrap">
-                      {formatDate(contract.startDate)} a<br />
-                      {formatDate(contract.endDate)}
+                      {formatDate(contract.start_date)} a<br />
+                      {formatDate(contract.validity_end)}
+                    </TableCell>
+                    <TableCell className="text-slate-700 text-sm font-medium">
+                      {contract.technical_responsible}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1.5 mt-1">
@@ -335,7 +378,7 @@ export default function ContractsPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={contract.status} />
+                      <StatusBadge status={contract.status as any} />
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
@@ -361,10 +404,10 @@ export default function ContractsPage() {
                               <Edit2 className="mr-2 h-4 w-4 text-blue-500" /> Editar
                             </DropdownMenuItem>
                           )}
-                          {contract.fileUrl && (
+                          {fileUrl && (
                             <DropdownMenuItem asChild>
                               <a
-                                href={contract.fileUrl}
+                                href={fileUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="cursor-pointer flex items-center w-full"
@@ -381,7 +424,7 @@ export default function ContractsPage() {
                             <>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
-                                onClick={() => handleDelete(contract.id)}
+                                onClick={() => handleDelete(contract.id, contract.contract_number)}
                                 className="text-rose-600 focus:text-rose-600 focus:bg-rose-50"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" /> Excluir

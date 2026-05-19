@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { FileText, Search, ShieldAlert } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
@@ -9,20 +9,39 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import useContractsStore from '@/stores/use-contracts-store'
+import { getAuditLogs, AuditLogRecord } from '@/services/audit_logs'
+import { useRealtime } from '@/hooks/use-realtime'
 
 export default function AuditLogsPage() {
-  const { auditLogs } = useContractsStore()
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([])
   const [search, setSearch] = useState('')
 
+  const loadLogs = async () => {
+    try {
+      const data = await getAuditLogs()
+      setAuditLogs(data)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  useEffect(() => {
+    loadLogs()
+  }, [])
+  useRealtime('audit_logs', () => {
+    loadLogs()
+  })
+
   const filteredLogs = useMemo(() => {
-    return auditLogs.filter(
-      (log) =>
-        log.actionType.toLowerCase().includes(search.toLowerCase()) ||
-        log.targetEntity.toLowerCase().includes(search.toLowerCase()) ||
-        log.userName.toLowerCase().includes(search.toLowerCase()) ||
-        (log.details && log.details.toLowerCase().includes(search.toLowerCase())),
-    )
+    return auditLogs.filter((log) => {
+      const name = log.expand?.user?.name || log.user
+      return (
+        log.action.toLowerCase().includes(search.toLowerCase()) ||
+        log.resource.toLowerCase().includes(search.toLowerCase()) ||
+        name.toLowerCase().includes(search.toLowerCase()) ||
+        (log.details && log.details.toLowerCase().includes(search.toLowerCase()))
+      )
+    })
   }, [auditLogs, search])
 
   return (
@@ -73,7 +92,7 @@ export default function AuditLogsPage() {
             </TableHeader>
             <TableBody>
               {filteredLogs.map((log) => {
-                const dateObj = new Date(log.timestamp)
+                const dateObj = new Date(log.created)
                 const dateStr = dateObj.toLocaleDateString('pt-BR', {
                   day: '2-digit',
                   month: '2-digit',
@@ -92,16 +111,18 @@ export default function AuditLogsPage() {
                       <span className="text-slate-500">{timeStr}</span>
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium text-slate-900 text-sm">{log.userName}</div>
-                      <div className="text-xs text-slate-500">{log.userEmail}</div>
+                      <div className="font-medium text-slate-900 text-sm">
+                        {log.expand?.user?.name || log.user}
+                      </div>
+                      <div className="text-xs text-slate-500">{log.expand?.user?.email}</div>
                     </TableCell>
                     <TableCell>
                       <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-                        {log.actionType}
+                        {log.action}
                       </span>
                     </TableCell>
                     <TableCell className="text-sm text-slate-700 font-medium">
-                      {log.targetEntity}
+                      {log.resource}
                     </TableCell>
                     <TableCell
                       className="text-sm text-slate-500 truncate max-w-[300px]"
