@@ -75,15 +75,6 @@ export default function Layout() {
               </SidebarMenuItem>
             )}
 
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={location.pathname === '/partners'}>
-                <Link to="/">
-                  <Users />
-                  <span>Clientes/Parceiros</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-
             {permissions?.viewAuditLogs && (
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location.pathname === '/audit'}>

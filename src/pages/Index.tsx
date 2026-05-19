@@ -1,13 +1,5 @@
 import { useState, useEffect } from 'react'
-import {
-  DollarSign,
-  CheckCircle2,
-  AlertCircle,
-  Briefcase,
-  Check,
-  Filter,
-  Users,
-} from 'lucide-react'
+import { DollarSign, CheckCircle2, AlertCircle, Briefcase, Check, Filter } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, PieChart, Pie, Cell } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
@@ -24,12 +16,10 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { ContractRecord, getContracts } from '@/services/contracts'
-import { ClientRecord, getClients } from '@/services/clients'
 import { useRealtime } from '@/hooks/use-realtime'
 
 export default function Index() {
   const [contracts, setContracts] = useState<ContractRecord[]>([])
-  const [clients, setClients] = useState<ClientRecord[]>([])
   const [selectedContracts, setSelectedContracts] = useState<string[]>([])
   const [open, setOpen] = useState(false)
 
@@ -42,31 +32,13 @@ export default function Index() {
     }
   }
 
-  const loadClients = async () => {
-    try {
-      const data = await getClients()
-      setClients(data)
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
   useEffect(() => {
     loadContracts()
-    loadClients()
   }, [])
 
   useRealtime('contracts', () => {
     loadContracts()
   })
-
-  useRealtime('clients', () => {
-    loadClients()
-  })
-
-  const totalLeads = clients.filter((c) => c.relationship_status === 'Lead').length
-  const totalActiveClients = clients.filter((c) => c.relationship_status === 'Client').length
-  const totalInactive = clients.filter((c) => c.relationship_status === 'Inactive').length
 
   const isAllSelected = selectedContracts.length === 0
   const filteredContracts = contracts.filter(
@@ -230,44 +202,6 @@ export default function Index() {
             <p className="text-xs text-muted-foreground mt-1">
               de {filteredContracts.length} selecionados
             </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="mt-8 mb-4">
-        <h2 className="text-xl font-semibold text-slate-800">Resumo do CRM</h2>
-        <p className="text-sm text-muted-foreground">Visão geral do funil de relacionamento.</p>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="shadow-sm border-slate-200">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Leads</CardTitle>
-            <Users className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">{totalLeads}</div>
-            <p className="text-xs text-muted-foreground mt-1">Potenciais negócios</p>
-          </CardContent>
-        </Card>
-        <Card className="shadow-sm border-slate-200">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Clientes Ativos</CardTitle>
-            <Briefcase className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">{totalActiveClients}</div>
-            <p className="text-xs text-muted-foreground mt-1">Contratos fechados</p>
-          </CardContent>
-        </Card>
-        <Card className="shadow-sm border-slate-200">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Inativos</CardTitle>
-            <AlertCircle className="h-4 w-4 text-slate-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-slate-600">{totalInactive}</div>
-            <p className="text-xs text-muted-foreground mt-1">Relacionamentos inativos</p>
           </CardContent>
         </Card>
       </div>

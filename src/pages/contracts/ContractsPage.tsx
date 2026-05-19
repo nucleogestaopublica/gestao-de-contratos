@@ -144,7 +144,7 @@ export default function ContractsPage() {
 
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
-      const clientName = c.expand?.client_relation?.name || c.client || ''
+      const clientName = c.client || ''
       const matchSearch =
         c.title.toLowerCase().includes(search.toLowerCase()) ||
         clientName.toLowerCase().includes(search.toLowerCase()) ||
@@ -240,7 +240,7 @@ export default function ContractsPage() {
       const remaining = planned - executed
       const vigencia = `${formatDate(c.start_date)} a ${formatDate(c.validity_end)}`
 
-      const clientName = c.expand?.client_relation?.name || c.client || ''
+      const clientName = c.client || ''
       return [
         c.contracted_company,
         clientName,
@@ -483,9 +483,7 @@ export default function ContractsPage() {
                     <TableCell className="text-slate-600 text-sm">
                       {contract.contracted_company}
                     </TableCell>
-                    <TableCell className="text-slate-600 font-medium">
-                      {contract.expand?.client_relation?.name || contract.client}
-                    </TableCell>
+                    <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
                     <TableCell>
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -519,7 +517,7 @@ export default function ContractsPage() {
                       <div className="flex flex-col gap-1.5 mt-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-slate-500 font-medium">
-                            {executed} / {planned} itens
+                            {executed} / {planned} items
                           </span>
                           <span className="font-bold text-slate-700">{pct}%</span>
                         </div>
