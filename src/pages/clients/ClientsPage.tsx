@@ -10,6 +10,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getClients, deleteClient, ClientRecord } from '@/services/clients'
 import { ClientFormSheet } from './ClientFormSheet'
@@ -20,6 +28,8 @@ export default function ClientsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [selectedClient, setSelectedClient] = useState<ClientRecord | undefined>()
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
   const { toast } = useToast()
 
   const loadClients = async () => {
@@ -61,11 +71,20 @@ export default function ClientsPage() {
     setIsSheetOpen(true)
   }
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm])
+
   const filteredClients = clients.filter(
     (c) =>
       c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.url?.toLowerCase().includes(searchTerm.toLowerCase()),
+      c.contact_role?.toLowerCase().includes(searchTerm.toLowerCase()),
+  )
+
+  const totalPages = Math.ceil(filteredClients.length / itemsPerPage)
+  const paginatedClients = filteredClients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage,
   )
 
   return (
@@ -104,7 +123,7 @@ export default function ClientsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredClients.map((client) => (
+            {paginatedClients.map((client) => (
               <TableRow key={client.id}>
                 <TableCell className="font-medium">{client.name}</TableCell>
                 <TableCell>{client.url || '-'}</TableCell>
@@ -131,6 +150,49 @@ export default function ClientsPage() {
           </TableBody>
         </Table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="mt-4 flex justify-end">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentPage((p) => Math.max(1, p - 1))
+                  }}
+                  className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+              {Array.from({ length: totalPages }).map((_, i) => (
+                <PaginationItem key={i}>
+                  <PaginationLink
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      setCurrentPage(i + 1)
+                    }}
+                    isActive={currentPage === i + 1}
+                  >
+                    {i + 1}
+                  </PaginationLink>
+                </PaginationItem>
+              ))}
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }}
+                  className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      )}
 
       <ClientFormSheet open={isSheetOpen} onOpenChange={setIsSheetOpen} client={selectedClient} />
     </div>

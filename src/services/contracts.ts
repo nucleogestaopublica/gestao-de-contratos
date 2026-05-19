@@ -12,6 +12,13 @@ export interface ContractRecord {
   title: string
   contract_number: string
   client: string
+  client_relation?: string
+  expand?: {
+    client_relation?: {
+      id: string
+      name: string
+    }
+  }
   contracted_company: string
   object: string
   start_date: string
@@ -27,8 +34,11 @@ export interface ContractRecord {
 }
 
 export const getContracts = () =>
-  pb.collection<ContractRecord>('contracts').getFullList({ sort: '-created' })
-export const getContract = (id: string) => pb.collection<ContractRecord>('contracts').getOne(id)
+  pb
+    .collection<ContractRecord>('contracts')
+    .getFullList({ sort: '-created', expand: 'client_relation' })
+export const getContract = (id: string) =>
+  pb.collection<ContractRecord>('contracts').getOne(id, { expand: 'client_relation' })
 export const createContract = (data: FormData | Partial<ContractRecord>) =>
   pb.collection<ContractRecord>('contracts').create(data)
 export const updateContract = (id: string, data: FormData | Partial<ContractRecord>) =>
