@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from '@/hooks/use-auth'
 
 import Layout from './components/Layout'
 import Index from './pages/Index'
+import ClientsPage from './pages/clients/ClientsPage'
 import ContractsPage from './pages/contracts/ContractsPage'
 import ContractFormPage from './pages/contracts/ContractFormPage'
 import ContractDetailsPage from './pages/contracts/ContractDetailsPage'
@@ -38,6 +39,7 @@ const App = () => (
               }
             >
               <Route path="/" element={<Index />} />
+              <Route path="/clients" element={<ClientsPage />} />
               <Route path="/contracts" element={<ContractsPage />} />
               <Route path="/contracts/new" element={<ContractFormPage />} />
               <Route path="/contracts/:id" element={<ContractDetailsPage />} />

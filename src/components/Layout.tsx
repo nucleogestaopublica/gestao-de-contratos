@@ -64,6 +64,15 @@ export default function Layout() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={location.pathname.startsWith('/clients')}>
+                <Link to="/clients">
+                  <Users />
+                  <span>Clientes</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
             {permissions?.viewContracts && (
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location.pathname.startsWith('/contracts')}>

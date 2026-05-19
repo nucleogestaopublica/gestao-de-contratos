@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-19T20:52:45.432Z",
+  "generatedAt": "2026-05-19T21:05:41.203Z",
   "collections": [
     {
       "name": "users",
@@ -371,6 +371,24 @@
         },
         {
           "name": "next_action_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contact_role",
           "type": "text",
           "required": false,
           "system": false
