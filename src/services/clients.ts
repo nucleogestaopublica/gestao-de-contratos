@@ -11,6 +11,11 @@ export interface ClientRecord {
   contact_person?: string
   address?: string
   status: 'Active' | 'Inactive'
+  relationship_status?: 'Lead' | 'Client' | 'Inactive'
+  lead_source?: string
+  last_contact_date?: string
+  next_action_date?: string
+  next_action_description?: string
   notes?: string
   created: string
   updated: string

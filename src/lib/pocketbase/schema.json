@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-19T20:30:17.125Z",
+  "generatedAt": "2026-05-19T20:37:54.409Z",
   "collections": [
     {
       "name": "users",
@@ -343,12 +343,45 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "relationship_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Lead", "Client", "Inactive"]
+        },
+        {
+          "name": "lead_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_contact_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "next_action_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "next_action_description",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_clients_type ON clients (type)",
         "CREATE INDEX idx_clients_status ON clients (status)",
-        "CREATE INDEX idx_clients_tax_id ON clients (tax_id)"
+        "CREATE INDEX idx_clients_tax_id ON clients (tax_id)",
+        "CREATE INDEX `idx_clients_relationship_status` ON `clients` (relationship_status)",
+        "CREATE INDEX `idx_clients_next_action_date` ON `clients` (next_action_date)"
       ]
     }
   ]
