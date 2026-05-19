@@ -156,7 +156,8 @@ export default function ContractFormPage() {
       }
       form.setValue('client', 'Cliente Identificado no Documento (Selecione abaixo)')
       form.setValue('client_relation', '')
-      form.setValue('contracted_company', INTERNAL_COMPANIES[0])      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
+      form.setValue('contracted_company', INTERNAL_COMPANIES[0])
+      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
       form.setValue('technical_responsible', 'Engenheiro Padrão')
 
       const today = new Date()
