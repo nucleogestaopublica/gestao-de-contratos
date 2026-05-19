@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-19T21:07:32.616Z",
+  "generatedAt": "2026-05-19T21:18:29.005Z",
   "collections": [
     {
       "name": "users",
@@ -150,12 +150,12 @@
         {
           "name": "client_relation",
           "type": "relation",
-          "required": false,
+          "required": true,
           "system": false,
           "collectionRef": "clients"
         }
       ],
-      "indexes": []
+      "indexes": ["CREATE INDEX `idx_contracts_client_relation` ON `contracts` (client_relation)"]
     },
     {
       "name": "audit_logs",
@@ -349,7 +349,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["Lead", "Client", "Inactive"]
+          "selectValues": ["Ativo", "Prospecção", "Inativo"]
         },
         {
           "name": "lead_source",

@@ -20,6 +20,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { ClientRecord, createClient, updateClient } from '@/services/clients'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
@@ -31,6 +38,7 @@ const clientSchema = z.object({
   contact_role: z.string().optional(),
   phone: z.string().optional(),
   email: z.string().email('Email inválido').or(z.literal('')).optional(),
+  relationship_status: z.enum(['Ativo', 'Prospecção', 'Inativo']).optional(),
 })
 
 type ClientFormValues = z.infer<typeof clientSchema>
@@ -53,6 +61,7 @@ export function ClientFormSheet({ open, onOpenChange, client }: ClientFormSheetP
       contact_role: '',
       phone: '',
       email: '',
+      relationship_status: 'Prospecção',
     },
   })
 
@@ -65,6 +74,7 @@ export function ClientFormSheet({ open, onOpenChange, client }: ClientFormSheetP
         contact_role: client?.contact_role || '',
         phone: client?.phone || '',
         email: client?.email || '',
+        relationship_status: (client?.relationship_status as any) || 'Prospecção',
       })
     }
   }, [open, client, form])
@@ -178,19 +188,48 @@ export function ClientFormSheet({ open, onOpenChange, client }: ClientFormSheetP
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Contato - Email</FormLabel>
-                  <FormControl>
-                    <Input placeholder="contato@empresa.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contato - Email</FormLabel>
+                    <FormControl>
+                      <Input placeholder="contato@empresa.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="relationship_status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione o status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Ativo">Ativo</SelectItem>
+                        <SelectItem value="Prospecção">Prospecção</SelectItem>
+                        <SelectItem value="Inativo">Inativo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="pt-4 flex justify-end space-x-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

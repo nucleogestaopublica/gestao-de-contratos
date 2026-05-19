@@ -39,6 +39,11 @@ export const getContracts = () =>
     .getFullList({ sort: '-created', expand: 'client_relation' })
 export const getContract = (id: string) =>
   pb.collection<ContractRecord>('contracts').getOne(id, { expand: 'client_relation' })
+export const getContractsByClient = (clientId: string) =>
+  pb.collection<ContractRecord>('contracts').getFullList({
+    filter: `client_relation = "${clientId}"`,
+    sort: '-created',
+  })
 export const createContract = (data: FormData | Partial<ContractRecord>) =>
   pb.collection<ContractRecord>('contracts').create(data)
 export const updateContract = (id: string, data: FormData | Partial<ContractRecord>) =>

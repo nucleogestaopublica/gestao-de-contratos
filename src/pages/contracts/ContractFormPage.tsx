@@ -13,6 +13,8 @@ import {
   Loader2,
   FileText,
   X,
+  Check,
+  ChevronsUpDown,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -34,6 +36,15 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
 import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
@@ -41,6 +52,7 @@ import { getContract, updateContract, createContract } from '@/services/contract
 import { getClients, ClientRecord } from '@/services/clients'
 import { createAuditLog } from '@/services/audit_logs'
 import { useAuth } from '@/hooks/use-auth'
+import { cn } from '@/lib/utils'
 
 const serviceSchema = z
   .object({
@@ -58,7 +70,9 @@ const formSchema = z.object({
   title: z.string().min(5, 'Título deve ter no mínimo 5 caracteres'),
   contract_number: z.string().min(3, 'Número obrigatório'),
   client: z.string().optional(),
-  client_relation: z.string().min(1, 'Cliente obrigatório'),
+  client_relation: z
+    .string({ required_error: 'Cliente obrigatório' })
+    .min(1, 'Cliente obrigatório'),
   contracted_company: z.string().min(1, 'Selecione a empresa contratada'),
   object: z.string().min(5, 'Objeto do contrato obrigatório'),
   start_date: z.string().min(1, 'Data de início obrigatória'),
@@ -78,6 +92,7 @@ export default function ContractFormPage() {
   const [clients, setClients] = useState<ClientRecord[]>([])
   const [isExtracting, setIsExtracting] = useState(false)
   const [existingPdfUrl, setExistingPdfUrl] = useState<string | null>(null)
+  const [clientPopoverOpen, setClientPopoverOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(id)
@@ -154,6 +169,7 @@ export default function ContractFormPage() {
             .padStart(3, '0')}`,
         )
       }
+      // Leave client_relation empty so user is forced to select it from list
       form.setValue('client', 'Cliente Identificado no Documento (Selecione abaixo)')
       form.setValue('client_relation', '')
       form.setValue('contracted_company', INTERNAL_COMPANIES[0])
@@ -170,7 +186,8 @@ export default function ContractFormPage() {
       setIsExtracting(false)
       toast({
         title: 'Dados Extraídos',
-        description: 'As informações do contrato foram preenchidas automaticamente.',
+        description:
+          'As informações do contrato foram preenchidas automaticamente. Por favor, selecione o Cliente correspondente.',
       })
     }, 1500)
   }
@@ -370,40 +387,68 @@ export default function ContractFormPage() {
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={form.control}
                 name="client_relation"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Cliente / Parceiro</FormLabel>
-                    <Select
-                      onValueChange={(val) => {
-                        field.onChange(val)
-                        const selected = clients.find((c) => c.id === val)
-                        if (selected) {
-                          form.setValue('client', selected.name)
-                        }
-                      }}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione o cliente..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {clients.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <FormItem className="flex flex-col mt-2.5">
+                    <FormLabel>Cliente / Parceiro *</FormLabel>
+                    <Popover open={clientPopoverOpen} onOpenChange={setClientPopoverOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            className={cn(
+                              'w-full justify-between',
+                              !field.value && 'text-muted-foreground',
+                            )}
+                          >
+                            {field.value
+                              ? clients.find((client) => client.id === field.value)?.name
+                              : 'Buscar cliente...'}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[300px] p-0" align="start">
+                        <Command>
+                          <CommandInput placeholder="Procurar cliente..." />
+                          <CommandList>
+                            <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
+                            <CommandGroup>
+                              {clients.map((client) => (
+                                <CommandItem
+                                  value={client.name}
+                                  key={client.id}
+                                  onSelect={() => {
+                                    form.setValue('client_relation', client.id, {
+                                      shouldValidate: true,
+                                    })
+                                    form.setValue('client', client.name)
+                                    setClientPopoverOpen(false)
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      'mr-2 h-4 w-4',
+                                      client.id === field.value ? 'opacity-100' : 'opacity-0',
+                                    )}
+                                  />
+                                  {client.name}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={form.control}
                 name="contracted_company"

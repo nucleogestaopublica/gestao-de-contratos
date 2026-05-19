@@ -10,6 +10,7 @@ export interface ClientRecord {
   email?: string
   type: string
   status: string
+  relationship_status?: 'Ativo' | 'Prospecção' | 'Inativo'
   created?: string
   updated?: string
 }
