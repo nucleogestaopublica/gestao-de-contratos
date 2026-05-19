@@ -508,7 +508,7 @@ export default function ContractFormPage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="text-xs text-slate-500 uppercase font-semibold">
-                            Qtd. Total
+                            Qtd. Contratada
                           </FormLabel>
                           <FormControl>
                             <Input type="number" min="1" {...field} />

@@ -15,6 +15,15 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
 import useContractsStore from '@/stores/use-contracts-store'
 import { formatDate } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -66,7 +75,7 @@ export default function ContractDetailsPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12 animate-fade-in">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Button
@@ -100,8 +109,8 @@ export default function ContractDetailsPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
           <Card className="shadow-subtle border-slate-200">
             <CardHeader className="bg-slate-50/50 border-b pb-4">
               <CardTitle className="text-lg flex items-center gap-2">
@@ -110,7 +119,7 @@ export default function ContractDetailsPage() {
               </CardTitle>
               <CardDescription>Acompanhe o saldo entre executado vs. a executar.</CardDescription>
             </CardHeader>
-            <CardContent className="pt-6 space-y-8">
+            <CardContent className="pt-6 space-y-8 overflow-x-auto">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
                 <div className="flex justify-between items-end mb-2">
                   <span className="text-sm font-semibold text-slate-700 uppercase tracking-wider">
@@ -124,78 +133,123 @@ export default function ContractDetailsPage() {
                 </p>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-6 min-w-[600px]">
                 <h3 className="font-semibold text-slate-900 border-b pb-2">
                   Detalhamento por Item
                 </h3>
-                {contract.services.map((service) => {
-                  const remaining = service.totalQuantity - service.executedQuantity
-                  const pct = Math.round((service.executedQuantity / service.totalQuantity) * 100)
-                  const isEditing = editingServiceId === service.id
+                <div className="rounded-md border border-slate-200">
+                  <Table>
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        <TableHead>Serviço / Descrição</TableHead>
+                        <TableHead className="text-right">Qtd. Contratada</TableHead>
+                        <TableHead className="text-right">Qtd. Executada</TableHead>
+                        <TableHead className="text-right">Restante</TableHead>
+                        <TableHead className="text-center w-[120px]">% Execução</TableHead>
+                        {canEdit && <TableHead className="text-right w-[150px]">Ações</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {contract.services.map((service) => {
+                        const remaining = service.totalQuantity - service.executedQuantity
+                        const pct = Math.round(
+                          (service.executedQuantity / service.totalQuantity) * 100,
+                        )
+                        const isEditing = editingServiceId === service.id
 
-                  return (
-                    <div key={service.id} className="group">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="font-medium text-slate-800">{service.description}</div>
-                        <div className="text-sm font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">
-                          {service.executedQuantity} Executados / {remaining} Restantes
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <Progress value={pct} className="h-2 flex-1" />
+                        let remainingBadgeColor = 'bg-slate-100 text-slate-800 hover:bg-slate-100'
+                        if (remaining === 0) {
+                          remainingBadgeColor =
+                            'bg-emerald-100 text-emerald-800 hover:bg-emerald-100'
+                        } else if (pct >= 90) {
+                          remainingBadgeColor = 'bg-amber-100 text-amber-800 hover:bg-amber-100'
+                        } else if (pct >= 50) {
+                          remainingBadgeColor = 'bg-blue-100 text-blue-800 hover:bg-blue-100'
+                        }
 
-                        {canEdit &&
-                          (isEditing ? (
-                            <div className="flex items-center gap-1 bg-white border rounded shadow-sm p-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6"
-                                onClick={() => setTempExecVal(Math.max(0, tempExecVal - 1))}
-                              >
-                                <Minus className="h-3 w-3" />
-                              </Button>
-                              <span className="w-8 text-center text-sm font-semibold">
-                                {tempExecVal}
-                              </span>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6"
-                                onClick={() =>
-                                  setTempExecVal(Math.min(service.totalQuantity, tempExecVal + 1))
-                                }
-                              >
-                                <Plus className="h-3 w-3" />
-                              </Button>
-                              <Separator orientation="vertical" className="h-4 mx-1" />
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-emerald-600"
-                                onClick={() => handleSaveEdit(service.id, service.totalQuantity)}
-                              >
-                                <Save className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="h-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() => handleStartEdit(service.id, service.executedQuantity)}
-                            >
-                              Lançar Execução
-                            </Button>
-                          ))}
-                      </div>
-                    </div>
-                  )
-                })}
+                        return (
+                          <TableRow key={service.id}>
+                            <TableCell className="font-medium text-slate-900">
+                              {service.description}
+                            </TableCell>
+                            <TableCell className="text-right font-medium">
+                              {service.totalQuantity}
+                            </TableCell>
+                            <TableCell className="text-right">{service.executedQuantity}</TableCell>
+                            <TableCell className="text-right">
+                              <Badge variant="secondary" className={remainingBadgeColor}>
+                                {remaining}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <div className="flex flex-col items-center justify-center gap-1.5">
+                                <span className="text-xs font-semibold text-slate-700">{pct}%</span>
+                                <Progress value={pct} className="h-2 w-full" />
+                              </div>
+                            </TableCell>
+                            {canEdit && (
+                              <TableCell className="text-right">
+                                {isEditing ? (
+                                  <div className="flex items-center justify-end gap-1 bg-white border rounded shadow-sm p-1 w-max ml-auto">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6"
+                                      onClick={() => setTempExecVal(Math.max(0, tempExecVal - 1))}
+                                    >
+                                      <Minus className="h-3 w-3" />
+                                    </Button>
+                                    <span className="w-8 text-center text-sm font-semibold">
+                                      {tempExecVal}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6"
+                                      onClick={() =>
+                                        setTempExecVal(
+                                          Math.min(service.totalQuantity, tempExecVal + 1),
+                                        )
+                                      }
+                                    >
+                                      <Plus className="h-3 w-3" />
+                                    </Button>
+                                    <Separator orientation="vertical" className="h-4 mx-1" />
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-emerald-600"
+                                      onClick={() =>
+                                        handleSaveEdit(service.id, service.totalQuantity)
+                                      }
+                                    >
+                                      <Save className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8"
+                                    onClick={() =>
+                                      handleStartEdit(service.id, service.executedQuantity)
+                                    }
+                                  >
+                                    Lançar
+                                  </Button>
+                                )}
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
             </CardContent>
           </Card>
