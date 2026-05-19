@@ -57,6 +57,7 @@ import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { useToast } from '@/hooks/use-toast'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
@@ -100,6 +101,7 @@ function formatDate(dateStr?: string) {
 }
 
 export default function ClientsPage() {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
   const [clients, setClients] = useState<ClientRecord[]>([])
@@ -336,7 +338,7 @@ export default function ClientsPage() {
               <TableRow
                 key={client.id}
                 className="group cursor-pointer"
-                onClick={() => handleOpenSheet(client)}
+                onClick={() => navigate(`/partners/${client.id}`)}
               >
                 <TableCell>
                   <div className="font-medium">{client.name}</div>
@@ -390,11 +392,19 @@ export default function ClientsPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleOpenSheet(client)}>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleOpenSheet(client)
+                        }}
+                      >
                         <Edit2 className="mr-2 h-4 w-4 text-blue-500" /> Editar
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => handleDelete(client.id, client.name)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDelete(client.id, client.name)
+                        }}
                         className="text-rose-600"
                       >
                         <Trash2 className="mr-2 h-4 w-4" /> Excluir
