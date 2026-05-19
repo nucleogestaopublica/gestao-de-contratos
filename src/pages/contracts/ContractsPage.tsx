@@ -12,7 +12,6 @@ import {
   Download,
   ChevronDown,
 } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -40,7 +39,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { formatDate } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -158,25 +156,6 @@ export default function ContractsPage() {
       return matchSearch && matchStatus && matchCompany && matchResponsible
     })
   }, [contracts, search, statusFilter, companyFilter, responsibleFilter])
-
-  const workloadData = useMemo(() => {
-    const counts: Record<string, number> = {}
-    contracts.forEach((c) => {
-      if (c.status === 'active' || c.status === 'expiring_soon') {
-        counts[c.technical_responsible] = (counts[c.technical_responsible] || 0) + 1
-      }
-    })
-    return Object.entries(counts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-  }, [contracts])
-
-  const chartConfig = {
-    count: {
-      label: 'Contratos Ativos',
-      color: 'hsl(var(--primary))',
-    },
-  }
 
   const handleDelete = async (id: string, contractNumber: string) => {
     if (window.confirm('Tem certeza que deseja excluir este contrato?')) {
@@ -325,34 +304,6 @@ export default function ContractsPage() {
           )}
         </div>
       </div>
-
-      {workloadData.length > 0 && (
-        <div className="bg-card border rounded-lg shadow-sm p-5">
-          <h2 className="text-sm font-semibold mb-4 text-slate-800 uppercase tracking-wide">
-            Distribuição de Carga de Trabalho (Contratos Ativos)
-          </h2>
-          <ChartContainer config={chartConfig} className="h-[220px] w-full">
-            <BarChart data={workloadData} margin={{ top: 10, right: 10, bottom: 20, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-              <XAxis
-                dataKey="name"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={10}
-                fontSize={12}
-              />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar
-                dataKey="count"
-                fill="var(--color-count)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={60}
-              />
-            </BarChart>
-          </ChartContainer>
-        </div>
-      )}
 
       <div className="bg-card border rounded-lg shadow-sm">
         <div className="p-4 border-b flex flex-col md:flex-row gap-4 items-center bg-slate-50/50 rounded-t-lg">
