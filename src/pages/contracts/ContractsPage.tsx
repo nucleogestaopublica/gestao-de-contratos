@@ -140,9 +140,9 @@ export default function ContractsPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
-                <TableHead className="font-semibold text-slate-900">Contrato</TableHead>
-                <TableHead className="font-semibold text-slate-900">Cliente</TableHead>
                 <TableHead className="font-semibold text-slate-900">Empresa Contratada</TableHead>
+                <TableHead className="font-semibold text-slate-900">Cliente</TableHead>
+                <TableHead className="font-semibold text-slate-900">Objeto</TableHead>
                 <TableHead className="font-semibold text-slate-900">Vigência</TableHead>
                 <TableHead className="font-semibold text-slate-900 w-[200px]">
                   Execução Física
@@ -167,13 +167,13 @@ export default function ContractsPage() {
                     className="group cursor-pointer"
                     onClick={() => navigate(`/contracts/${contract.id}`)}
                   >
+                    <TableCell className="text-slate-600 text-sm">
+                      {contract.contractedCompany}
+                    </TableCell>
+                    <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
                     <TableCell>
                       <div className="font-medium text-slate-900">{contract.title}</div>
                       <div className="text-xs text-muted-foreground">{contract.contractNumber}</div>
-                    </TableCell>
-                    <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
-                    <TableCell className="text-slate-600 text-sm">
-                      {contract.contractedCompany}
                     </TableCell>
                     <TableCell className="text-slate-600 text-sm whitespace-nowrap">
                       {formatDate(contract.startDate)} a<br />
