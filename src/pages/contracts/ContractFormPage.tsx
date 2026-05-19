@@ -154,7 +154,8 @@ export default function ContractFormPage() {
       if (clients.length > 0) {
         form.setValue('client_relation', clients[0].id)
       }
-      form.setValue('contracted_company', INTERNAL_COMPANIES[0])      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
+      form.setValue('contracted_company', INTERNAL_COMPANIES[0])
+      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
       form.setValue('technical_responsible', 'Engenheiro Padrão')
 
       const today = new Date()
@@ -183,7 +184,7 @@ export default function ContractFormPage() {
       formData.append('title', values.title)
       formData.append('contract_number', values.contract_number)
       formData.append('client_relation', values.client_relation)
-      const selectedClient = clients.find(c => c.id === values.client_relation)
+      const selectedClient = clients.find((c) => c.id === values.client_relation)
       if (selectedClient) {
         formData.append('client', selectedClient.name)
       } else {
