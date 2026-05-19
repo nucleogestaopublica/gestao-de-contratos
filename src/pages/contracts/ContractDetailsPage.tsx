@@ -349,7 +349,9 @@ export default function ContractDetailsPage() {
                     <p className="text-sm font-medium text-slate-500 flex items-center gap-1">
                       <Building className="h-4 w-4" /> Cliente
                     </p>
-                    <p className="text-base font-semibold text-slate-900">{contract.client}</p>
+                    <p className="text-base font-semibold text-slate-900">
+                      {contract.expand?.client_relation?.name || contract.client}
+                    </p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-slate-500 flex items-center gap-1">

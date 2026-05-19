@@ -144,9 +144,10 @@ export default function ContractsPage() {
 
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
+      const clientName = c.expand?.client_relation?.name || c.client || ''
       const matchSearch =
         c.title.toLowerCase().includes(search.toLowerCase()) ||
-        c.client.toLowerCase().includes(search.toLowerCase()) ||
+        clientName.toLowerCase().includes(search.toLowerCase()) ||
         c.object.toLowerCase().includes(search.toLowerCase()) ||
         c.technical_responsible.toLowerCase().includes(search.toLowerCase())
       const matchStatus = statusFilter === 'all' || c.status === statusFilter
@@ -239,9 +240,10 @@ export default function ContractsPage() {
       const remaining = planned - executed
       const vigencia = `${formatDate(c.start_date)} a ${formatDate(c.validity_end)}`
 
+      const clientName = c.expand?.client_relation?.name || c.client || ''
       return [
         c.contracted_company,
-        c.client,
+        clientName,
         `${c.contract_number} - ${c.title}`,
         vigencia,
         c.technical_responsible,
@@ -481,7 +483,9 @@ export default function ContractsPage() {
                     <TableCell className="text-slate-600 text-sm">
                       {contract.contracted_company}
                     </TableCell>
-                    <TableCell className="text-slate-600 font-medium">{contract.client}</TableCell>
+                    <TableCell className="text-slate-600 font-medium">
+                      {contract.expand?.client_relation?.name || contract.client}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-start justify-between gap-2">
                         <div>

@@ -38,6 +38,7 @@ import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { getContract, updateContract, createContract, ContractRecord } from '@/services/contracts'
+import { getClients, ClientRecord } from '@/services/clients'
 import { createAuditLog } from '@/services/audit_logs'
 import { useAuth } from '@/hooks/use-auth'
 
@@ -56,7 +57,7 @@ const serviceSchema = z
 const formSchema = z.object({
   title: z.string().min(5, 'Título deve ter no mínimo 5 caracteres'),
   contract_number: z.string().min(3, 'Número obrigatório'),
-  client: z.string().min(3, 'Nome do cliente obrigatório'),
+  client_relation: z.string().min(1, 'Selecione o cliente/parceiro no CRM'),
   contracted_company: z.string().min(1, 'Selecione a empresa contratada'),
   object: z.string().min(5, 'Objeto do contrato obrigatório'),
   start_date: z.string().min(1, 'Data de início obrigatória'),
@@ -75,16 +76,21 @@ export default function ContractFormPage() {
 
   const [isExtracting, setIsExtracting] = useState(false)
   const [existingPdfUrl, setExistingPdfUrl] = useState<string | null>(null)
+  const [clients, setClients] = useState<ClientRecord[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(id)
+
+  useEffect(() => {
+    getClients().then(setClients).catch(console.error)
+  }, [])
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
       contract_number: '',
-      client: '',
+      client_relation: '',
       contracted_company: '',
       object: '',
       start_date: '',
@@ -106,6 +112,7 @@ export default function ContractFormPage() {
         .then((data) => {
           form.reset({
             ...data,
+            client_relation: data.client_relation || '',
             start_date: data.start_date.split('T')[0],
             validity_end: data.validity_end.split('T')[0],
           })
@@ -144,9 +151,10 @@ export default function ContractFormPage() {
             .padStart(3, '0')}`,
         )
       }
-      form.setValue('client', 'Cliente Extraído do PDF')
-      form.setValue('contracted_company', INTERNAL_COMPANIES[0])
-      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
+      if (clients.length > 0) {
+        form.setValue('client_relation', clients[0].id)
+      }
+      form.setValue('contracted_company', INTERNAL_COMPANIES[0])      form.setValue('object', 'Serviços descritos e identificados automaticamente no documento.')
       form.setValue('technical_responsible', 'Engenheiro Padrão')
 
       const today = new Date()
@@ -174,7 +182,13 @@ export default function ContractFormPage() {
       const formData = new FormData()
       formData.append('title', values.title)
       formData.append('contract_number', values.contract_number)
-      formData.append('client', values.client)
+      formData.append('client_relation', values.client_relation)
+      const selectedClient = clients.find(c => c.id === values.client_relation)
+      if (selectedClient) {
+        formData.append('client', selectedClient.name)
+      } else {
+        formData.append('client', 'Cliente Selecionado')
+      }
       formData.append('contracted_company', values.contracted_company)
       formData.append('object', values.object)
       formData.append('start_date', new Date(values.start_date).toISOString())
@@ -360,13 +374,28 @@ export default function ContractFormPage() {
               />
               <FormField
                 control={form.control}
-                name="client"
+                name="client_relation"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Cliente</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Nome da entidade cliente" {...field} />
-                    </FormControl>
+                    <FormLabel>Cliente / Parceiro (CRM)</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {clients.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name} {c.tax_id ? `(${c.tax_id})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

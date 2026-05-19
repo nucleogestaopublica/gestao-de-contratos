@@ -11,6 +11,7 @@ import ContractsPage from './pages/contracts/ContractsPage'
 import ContractFormPage from './pages/contracts/ContractFormPage'
 import ContractDetailsPage from './pages/contracts/ContractDetailsPage'
 import AuditLogsPage from './pages/audit/AuditLogsPage'
+import ClientsPage from './pages/crm/ClientsPage'
 import RolesPage from './pages/settings/RolesPage'
 import NotFound from './pages/NotFound'
 import LoginPage from './pages/auth/LoginPage'
@@ -42,6 +43,7 @@ const App = () => (
               <Route path="/contracts/new" element={<ContractFormPage />} />
               <Route path="/contracts/:id" element={<ContractDetailsPage />} />
               <Route path="/contracts/:id/edit" element={<ContractFormPage />} />
+              <Route path="/partners" element={<ClientsPage />} />
               <Route path="/audit" element={<AuditLogsPage />} />
               <Route path="/settings/roles" element={<RolesPage />} />
             </Route>
