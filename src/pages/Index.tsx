@@ -1,7 +1,16 @@
 import { useState, useEffect } from 'react'
-import { DollarSign, CheckCircle2, AlertCircle, Briefcase, Check, Filter } from 'lucide-react'
+import {
+  DollarSign,
+  CheckCircle2,
+  AlertCircle,
+  Briefcase,
+  Check,
+  Filter,
+  CalendarClock,
+} from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, PieChart, Pie, Cell } from 'recharts'
+import { formatDate, calculateDaysUntil } from '@/lib/formatters'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -46,6 +55,11 @@ export default function Index() {
   )
 
   const totalContracted = filteredContracts.reduce((sum, c) => sum + (c.total_value || 0), 0)
+
+  const expiringContracts = [...filteredContracts]
+    .map((c) => ({ ...c, daysUntil: calculateDaysUntil(c.validity_end) }))
+    .filter((c) => c.daysUntil >= 0 && c.daysUntil <= 60)
+    .sort((a, b) => a.daysUntil - b.daysUntil)
   const totalExecuted = filteredContracts.reduce((sum, c) => sum + (c.executed_value || 0), 0)
   const financialBalance = totalContracted - totalExecuted
   const activeCount = filteredContracts.filter(
@@ -217,8 +231,8 @@ export default function Index() {
           <p className="text-slate-500 max-w-sm mt-2">Não há dados para os filtros selecionados.</p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card className="flex flex-col shadow-sm border-slate-200">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <Card className="col-span-1 lg:col-span-1 flex flex-col shadow-sm border-slate-200">
             <CardHeader>
               <CardTitle>Progresso de Execução (%)</CardTitle>
               <CardDescription>
@@ -252,7 +266,7 @@ export default function Index() {
               )}
             </CardContent>
           </Card>
-          <Card className="flex flex-col shadow-sm border-slate-200">
+          <Card className="col-span-1 lg:col-span-1 flex flex-col shadow-sm border-slate-200">
             <CardHeader>
               <CardTitle>Carga de Trabalho por RT</CardTitle>
               <CardDescription>
@@ -269,6 +283,55 @@ export default function Index() {
                   <Bar dataKey="count" fill="var(--color-count)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ChartContainer>
+            </CardContent>
+          </Card>
+          <Card className="col-span-1 md:col-span-2 lg:col-span-1 flex flex-col shadow-sm border-slate-200">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CalendarClock className="h-5 w-5 text-amber-500" />
+                Alertas de Vencimento
+              </CardTitle>
+              <CardDescription>Contratos expirando em até 60 dias</CardDescription>
+            </CardHeader>
+            <CardContent className="flex-1">
+              {expiringContracts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-slate-400 text-sm py-8">
+                  <CheckCircle2 className="h-10 w-10 text-emerald-100 mb-2" />
+                  <p>Nenhum contrato próximo ao vencimento.</p>
+                </div>
+              ) : (
+                <div className="space-y-4 max-h-[250px] overflow-y-auto pr-2">
+                  {expiringContracts.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-col gap-1.5 border-b pb-3 last:border-0 last:pb-0"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="font-medium text-sm text-slate-800 line-clamp-2 leading-tight">
+                          {c.title}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'whitespace-nowrap ml-auto shrink-0',
+                            c.daysUntil <= 45
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200',
+                          )}
+                        >
+                          {c.daysUntil} {c.daysUntil === 1 ? 'dia' : 'dias'}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between items-center text-xs text-muted-foreground">
+                        <span className="font-mono bg-slate-100 px-1 rounded">
+                          {c.contract_number}
+                        </span>
+                        <span>{formatDate(c.validity_end)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

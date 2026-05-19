@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-19T21:18:29.005Z",
+  "generatedAt": "2026-05-19T21:26:11.492Z",
   "collections": [
     {
       "name": "users",
@@ -155,7 +155,10 @@
           "collectionRef": "clients"
         }
       ],
-      "indexes": ["CREATE INDEX `idx_contracts_client_relation` ON `contracts` (client_relation)"]
+      "indexes": [
+        "CREATE INDEX `idx_contracts_client_relation` ON `contracts` (client_relation)",
+        "CREATE INDEX `idx_contracts_validity_end` ON `contracts` (validity_end)"
+      ]
     },
     {
       "name": "audit_logs",

@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
 import { INTERNAL_COMPANIES } from '@/stores/use-contracts-store'
-import { formatDate } from '@/lib/formatters'
+import { formatDate, calculateDaysUntil } from '@/lib/formatters'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
@@ -476,7 +476,28 @@ export default function ContractsPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={contract.status as any} />
+                      <div className="flex flex-col gap-1.5 items-start">
+                        <StatusBadge status={contract.status as any} />
+                        {(() => {
+                          const daysUntil = calculateDaysUntil(contract.validity_end)
+                          if (daysUntil >= 0 && daysUntil <= 45) {
+                            return (
+                              <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                Expira em {daysUntil} {daysUntil === 1 ? 'dia' : 'dias'}
+                              </span>
+                            )
+                          }
+                          if (daysUntil < 0) {
+                            const absDays = Math.abs(daysUntil)
+                            return (
+                              <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 whitespace-nowrap">
+                                Vencido há {absDays} {absDays === 1 ? 'dia' : 'dias'}
+                              </span>
+                            )
+                          }
+                          return null
+                        })()}
+                      </div>
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
